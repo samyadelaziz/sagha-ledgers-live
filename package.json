@@ -1,0 +1,9 @@
+{
+  "name": "sagha-ledgers",
+  "version": "1.0.0",
+  "private": true,
+  "description": "دفاتر الصاغة — تطبيق محلي لإدارة دفاتر اليوميه والسبك والتزجيه والجلا والنقديه والتجار",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
