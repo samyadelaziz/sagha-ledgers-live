@@ -62,8 +62,20 @@
     }
   }
 
-  S.renderCell = function (row, col, index, readOnly) {
+  function renderComputedCell(col, raw, table) {
+    const text = raw == null ? '' : String(raw).trim();
+    if (text === '') return '<span class="cell-empty" aria-hidden="true">—</span>';
+    const n = S.parseNumber(text);
+    const display = Number.isFinite(n) ? S.formatNumber(n) : text;
+    const formula = table ? S.formulaText(table, col) : '';
+    const title = 'محسوب تلقائيًا' + (formula ? ': ' + formula : '') + ' — لا يمكن تعديله يدويًا';
+    return '<span class="cell-static num cell-computed" dir="ltr" title="' + S.escapeAttr(title) + '">' + esc(display) + '</span>';
+  }
+
+  S.renderCell = function (row, col, index, readOnly, table) {
     const raw = row.cells[col.id] == null ? '' : String(row.cells[col.id]);
+    /* Computed columns are always read-only, for every role. */
+    if (S.isComputedColumn(col)) return renderComputedCell(col, raw, table);
     if (readOnly) return renderStaticCell(col, raw);
     const label = S.escapeAttr(col.name + ' — صف ' + (index + 1));
 
@@ -126,13 +138,22 @@
     let head = '<tr><th class="col-index" scope="col"><div class="th-inner" title="رقم القيد">#</div></th>';
     columns.forEach(function (col) {
       const sorted = S.view.sortKey === col.id;
+      const computed = S.isComputedColumn(col);
       const sortIcon = sorted ? (S.view.sortDir === 'asc' ? 'i-arrow-up' : 'i-arrow-down') : 'i-sort';
       const sortTitle = 'ترتيب حسب ' + col.name + (sorted ? (S.view.sortDir === 'asc' ? ' — تصاعدي' : ' — تنازلي') : '');
-      head += '<th scope="col" data-col-id="' + col.id + '" data-type="' + col.type + '"' + (sorted ? ' class="is-sorted"' : '') + '>' +
+      const autoTitle = computed ? 'محسوب تلقائيًا: ' + S.formulaText(table, col) : '';
+      const thClasses = [];
+      if (sorted) thClasses.push('is-sorted');
+      if (computed) thClasses.push('is-computed');
+      head += '<th scope="col" data-col-id="' + col.id + '" data-type="' + col.type + '"' +
+        (computed ? ' data-computed="true"' : '') +
+        (thClasses.length ? ' class="' + thClasses.join(' ') + '"' : '') +
+        (autoTitle ? ' title="' + S.escapeAttr(autoTitle) + '"' : '') + '>' +
         '<div class="th-inner">' +
           '<button type="button" class="th-sort" data-action="sort" data-col-id="' + col.id + '" data-table-id="' + tid + '" title="' + S.escapeAttr(sortTitle) + '" aria-label="' + S.escapeAttr(sortTitle) + '">' +
             '<span class="th-name">' + esc(col.name) + '</span>' +
             (col.unit ? '<span class="th-unit">' + esc(col.unit) + '</span>' : '') +
+            (computed ? '<span class="th-auto" title="' + S.escapeAttr(autoTitle) + '">تلقائي</span>' : '') +
             '<svg class="icon"><use href="#' + sortIcon + '"/></svg>' +
           '</button>' +
           (canCols
@@ -163,7 +184,10 @@
       body += '<tr data-row-id="' + row.id + '"' + (row.id === flashId ? ' class="is-new"' : '') + '>';
       body += '<td class="col-index"><span class="row-num">' + (index + 1) + '</span></td>';
       columns.forEach(function (col) {
-        body += '<td data-col-id="' + col.id + '" data-type="' + col.type + '">' + S.renderCell(row, col, index, !canEdit) + '</td>';
+        const computed = S.isComputedColumn(col);
+        body += '<td data-col-id="' + col.id + '" data-type="' + col.type + '"' +
+          (computed ? ' class="is-computed" data-computed="true"' : '') + '>' +
+          S.renderCell(row, col, index, !canEdit, table) + '</td>';
       });
       if (canEdit) {
         body += '<td class="col-actions"><div class="row-actions">' +

@@ -123,13 +123,15 @@
       name: 'دفتر التجار',
       icon: 'merchants',
       tag: 'حسابات التجار: شغل وكسر',
-      desc: 'جدولان في صفحة واحدة: «شغل» على اليمين و«كسر» على اليسار — الأوزان، العيار، سعر الجرام، القيمة، المدفوع، والمتبقي.',
+      desc: 'جدولان في صفحة واحدة: «شغل» على اليمين و«كسر» على اليسار — الأوزان، العيار، سعر الجرام، القيمة (تُحسب تلقائيًا)، المدفوع، والمتبقي.',
       accent: '#975782', accentSoft: '#f5e8f1', accentInk: '#6e3a5e',
       tables: [
         {
           id: 'work',
           name: 'شغل',
           icon: 'tzjiya',
+          /* القيمة في جدول شغل تُحسب تلقائيًا: (العيار × وزن الذهب) ÷ 875 */
+          computedPreset: { col: 'm_value', a: 'm_k', b: 'm_weight', div: 875 },
           columns: [
             { id: 'm_date', name: 'التاريخ', type: 'date' },
             { id: 'm_name', name: 'اسم التاجر', type: 'text' },
@@ -138,7 +140,7 @@
             { id: 'm_weight', name: 'وزن الذهب', type: 'number', unit: 'جم', total: true },
             { id: 'm_k', name: 'العيار', type: 'select', options: KARATS.slice() },
             { id: 'm_price', name: 'سعر الجرام', type: 'currency', unit: 'ج.م', total: false },
-            { id: 'm_value', name: 'القيمة', type: 'currency', unit: 'ج.م', total: true },
+            { id: 'm_value', name: 'القيمة', type: 'currency', unit: 'ج.م', total: true, formula: { a: 'm_k', b: 'm_weight', div: 875 } },
             { id: 'm_paid', name: 'المدفوع', type: 'currency', unit: 'ج.م', total: true },
             { id: 'm_notes', name: 'ملاحظات', type: 'note' }
           ],
@@ -148,28 +150,28 @@
               id: 'merchants_r1',
               cells: {
                 m_date: ago(1), m_name: 'الحاج عبد الرحمن', m_phone: '01001234567', m_item: 'سبائك عيار 24',
-                m_weight: '100', m_k: 'عيار 24', m_price: '4850', m_value: '485000', m_paid: '400000', m_notes: 'الباقي خلال أسبوع'
+                m_weight: '100', m_k: 'عيار 24', m_price: '4850', m_value: '2.74', m_paid: '1.5', m_notes: 'الباقي خلال أسبوع'
               }
             },
             {
               id: 'merchants_r3',
               cells: {
                 m_date: ago(3), m_name: 'تاجر الجملة - الحسين', m_phone: '01233445566', m_item: 'ذهب جديد عيار 18',
-                m_weight: '30', m_k: 'عيار 18', m_price: '4520', m_value: '135600', m_paid: '100000', m_notes: 'متبقي 35,600 ج.م'
+                m_weight: '30', m_k: 'عيار 18', m_price: '4520', m_value: '0.62', m_paid: '0.25', m_notes: 'دفعة أولى من الحساب'
               }
             },
             {
               id: 'merchants_r4',
               cells: {
                 m_date: ago(5), m_name: 'ورشة الأمانة', m_phone: '01555667788', m_item: 'تشغيل سبك عيار 21',
-                m_weight: '60', m_k: 'عيار 21', m_price: '4800', m_value: '288000', m_paid: '250000', m_notes: 'توريد 50 جم'
+                m_weight: '60', m_k: 'عيار 21', m_price: '4800', m_value: '1.44', m_paid: '1', m_notes: 'توريد 50 جم'
               }
             },
             {
               id: 'merchants_r5',
               cells: {
                 m_date: ago(7), m_name: 'معرض الياقوت', m_phone: '01099887766', m_item: 'مشغولات عيار 21',
-                m_weight: '22.75', m_k: 'عيار 21', m_price: '5050', m_value: '114887.5', m_paid: '114887.5', m_notes: 'فاتورة 118'
+                m_weight: '22.75', m_k: 'عيار 21', m_price: '5050', m_value: '0.55', m_paid: '0.55', m_notes: 'فاتورة 118'
               }
             }
           ]
@@ -215,7 +217,10 @@
   S.createDefaultState = function () {
     const now = Date.now();
     const ledgers = {};
-    S.LEDGER_DEFS.forEach((def) => { ledgers[def.id] = S.deepClone(def); });
+    S.LEDGER_DEFS.forEach((def) => {
+      ledgers[def.id] = S.deepClone(def);
+      S.tablesOf(ledgers[def.id]).forEach((table) => { S.recalcTable(table); });
+    });
     return {
       app: S.APP_TAG,
       version: S.APP_VERSION,

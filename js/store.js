@@ -2,6 +2,11 @@
 (function (S) {
   'use strict';
 
+  function cloneFormula(formula) {
+    if (!formula || typeof formula !== 'object') return null;
+    return { a: formula.a, b: formula.b, div: formula.div };
+  }
+
   function normalizeColumns(inputCols, fallbackCols) {
     const cols = [];
     const used = new Set();
@@ -28,16 +33,74 @@
         if (!options.length) options = ['خيار 1'];
       }
       const total = (type === 'number' || type === 'currency') ? c.total !== false : false;
-      cols.push({ id, name, type, unit, options, total });
+      const col = { id, name, type, unit, options, total };
+      const formula = cloneFormula(c.formula);
+      if (formula) col.formula = formula;
+      cols.push(col);
     });
 
-    if (!cols.length) {
-      return fallbackCols.map((c) => ({
-        id: c.id, name: c.name, type: c.type, unit: c.unit || '',
-        options: (c.options || []).slice(), total: !!c.total
-      }));
+    let list = cols;
+    if (!list.length) {
+      list = fallbackCols.map((c) => {
+        const col = {
+          id: c.id, name: c.name, type: c.type, unit: c.unit || '',
+          options: (c.options || []).slice(), total: !!c.total
+        };
+        const formula = cloneFormula(c.formula);
+        if (formula) col.formula = formula;
+        return col;
+      });
     }
-    return cols;
+
+    /* Auto-computed (formula) columns: keep a formula only when its column is
+       numeric, both referenced columns exist, it does not point to itself, and
+       its inputs are not themselves computed (single-step formulas only). */
+    list.forEach((col) => {
+      if (!col.formula) { delete col.formula; return; }
+      const norm = S.isNumericType(col.type) ? S.normalizeFormula(col.formula, list, col.id) : null;
+      if (norm) col.formula = norm; else delete col.formula;
+    });
+    let dropped = true;
+    while (dropped) {
+      dropped = false;
+      list.forEach((col) => {
+        if (!col.formula) return;
+        const inputIsComputed = list.some((other) =>
+          other !== col && other.formula && (other.id === col.formula.a || other.id === col.formula.b));
+        if (inputIsComputed) { delete col.formula; dropped = true; }
+      });
+    }
+    return list;
+  }
+
+  function squashName(value) {
+    return String(value == null ? '' : value).replace(/[\s\u0640\u064B-\u0652]/g, '').toLowerCase();
+  }
+
+  /* The work table of دفتر التجار has a built-in computed «القيمة» column:
+     (العيار × الوزن) ÷ 875. Saved states and old backups created before this
+     feature have no formula on the column, so it is attached here by column id,
+     or — if the columns were rebuilt/reordered by name — by the Arabic names. */
+  function ensureWorkFormula(columns, defTable) {
+    const preset = defTable && defTable.computedPreset;
+    if (!preset || columns.some((c) => c.formula)) return columns;
+    const pick = (id, names, excluded) => {
+      const free = (c) => excluded.indexOf(c) < 0;
+      let col = columns.find((c) => free(c) && c.id === id);
+      if (col) return col;
+      const wanted = names.map(squashName);
+      col = columns.find((c) => free(c) && wanted.indexOf(squashName(c.name)) >= 0);
+      if (col) return col;
+      return columns.find((c) => free(c) && wanted.some((n) => squashName(c.name).indexOf(n) >= 0)) || null;
+    };
+    const result = pick(preset.col, ['القيمة'], []);
+    if (!result || !S.isNumericType(result.type)) return columns;
+    const a = pick(preset.a, ['العيار'], [result]);
+    if (!a) return columns;
+    const b = pick(preset.b, ['وزن الذهب', 'الوزن'], [result, a]);
+    if (!b || !S.isNumericType(b.type) || b.id === a.id) return columns;
+    result.formula = { a: a.id, b: b.id, div: preset.div };
+    return columns;
   }
 
   function normalizeCellValue(col, raw) {
@@ -129,12 +192,15 @@
      rows stay empty unless default sample rows are explicitly requested. */
   function normalizeTable(input, defTable, useSampleRows) {
     if (useSampleRows && !input) input = defTable;
-    const columns = normalizeColumns(input && input.columns, defTable.columns);
+    const columns = ensureWorkFormula(normalizeColumns(input && input.columns, defTable.columns), defTable);
     const rows = normalizeRows(input && input.rows, columns);
-    return {
+    const table = {
       id: defTable.id, name: defTable.name, icon: defTable.icon || '',
       columns, rows, net: netOf(defTable)
     };
+    /* Computed values are always derived from their inputs on load. */
+    S.recalcTable(table);
+    return table;
   }
 
   S.normalizeState = function (raw) {

@@ -88,6 +88,7 @@
     if (index < 0) return;
     const source = table.rows[index];
     const copy = { id: S.uid('row'), cells: Object.assign({}, source.cells) };
+    S.recalcRow(table, copy);
     table.rows.splice(index + 1, 0, copy);
     S.flashRowId = copy.id;
     S.saveState();
@@ -130,6 +131,7 @@
     const table = S.findTable(ledgerId, tableId);
     if (!table || table.rows.some(function (r) { return r.id === row.id; })) return;
     table.rows.splice(Math.min(index, table.rows.length), 0, row);
+    S.recalcRow(table, row);
 
     if (S.state.activeLedgerId !== ledgerId) {
       S.state.activeLedgerId = ledgerId;
@@ -162,6 +164,7 @@
       const restore = backupByTable[tableId].filter(function (r) { return !existing.has(r.id); });
       if (!restore.length) return;
       table.rows = restore.concat(table.rows);
+      S.recalcTable(table);
       restored += restore.length;
     });
     if (!restored) return;
@@ -311,7 +314,9 @@
       onConfirm: function () {
         const def = S.LEDGER_DEFS.find(function (d) { return d.id === ledgerId; });
         if (!def) return;
-        S.state.ledgers[ledgerId] = S.deepClone(def);
+        const fresh = S.deepClone(def);
+        S.tablesOf(fresh).forEach(function (table) { S.recalcTable(table); });
+        S.state.ledgers[ledgerId] = fresh;
         S.state.activeLedgerId = ledgerId;
         S.state.meta.sample = true;
         S.state.meta.noticeDismissed = false;

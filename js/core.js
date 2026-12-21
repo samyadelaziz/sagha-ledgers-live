@@ -82,6 +82,94 @@
     return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
   };
 
+  /* ---------- Auto-computed columns (formulas) ----------
+     A column may carry `formula: { a: '<colId>', b: '<colId>', div: <number> }`.
+     Its value is calculated for every row as (a × b) ÷ div, is read-only in
+     the table, and updates automatically whenever one of its inputs changes. */
+  S.isComputedColumn = function (col) {
+    return !!(col && col.formula && typeof col.formula === 'object' &&
+      S.safeId(col.formula.a) && S.safeId(col.formula.b) &&
+      Number.isFinite(Number(col.formula.div)) && Number(col.formula.div) !== 0);
+  };
+
+  /* Returns valid formula metadata that references two existing columns. */
+  S.normalizeFormula = function (formula, columns, selfId) {
+    if (!formula || typeof formula !== 'object') return null;
+    const a = S.safeId(formula.a);
+    const b = S.safeId(formula.b);
+    const div = Number(formula.div);
+    if (!a || !b || a === b || (selfId && (a === selfId || b === selfId))) return null;
+    if (!Number.isFinite(div) || div === 0) return null;
+    const has = function (id) { return columns.some(function (c) { return c.id === id; }); };
+    if (!has(a) || !has(b)) return null;
+    return { a: a, b: b, div: div };
+  };
+
+  /* Reads a number from a plain numeric cell or from labels such as «عيار 24». */
+  S.formulaNumber = function (value) {
+    if (value == null) return NaN;
+    const direct = S.parseNumber(value);
+    if (Number.isFinite(direct)) return direct;
+    const match = S.toEnglishDigits(String(value)).match(/[-+]?(?:\d+(?:[.,]\d+)?|\.\d+)/);
+    return match ? S.parseNumber(match[0]) : NaN;
+  };
+
+  S.roundComputed = function (n, type) {
+    if (!Number.isFinite(n)) return NaN;
+    return Number(n.toFixed(type === 'currency' ? 2 : 3));
+  };
+
+  /* Computed value as a normalized numeric string, or '' when inputs are missing. */
+  S.computeCell = function (table, col, row) {
+    if (!S.isComputedColumn(col) || !table || !row) return '';
+    const f = col.formula;
+    const colA = table.columns.find(function (c) { return c.id === f.a; });
+    const colB = table.columns.find(function (c) { return c.id === f.b; });
+    if (!colA || !colB) return '';
+    const a = S.formulaNumber(row.cells[colA.id]);
+    const b = S.formulaNumber(row.cells[colB.id]);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return '';
+    const result = S.roundComputed((a * b) / Number(f.div), col.type);
+    return Number.isFinite(result) ? String(result) : '';
+  };
+
+  S.recalcRow = function (table, row) {
+    if (!table || !row) return false;
+    let changed = false;
+    table.columns.forEach(function (col) {
+      if (!S.isComputedColumn(col)) return;
+      const next = S.computeCell(table, col, row);
+      if (row.cells[col.id] !== next) {
+        row.cells[col.id] = next;
+        changed = true;
+      }
+    });
+    return changed;
+  };
+
+  S.recalcTable = function (table) {
+    if (!table || !Array.isArray(table.rows)) return false;
+    let changed = false;
+    table.rows.forEach(function (row) { if (S.recalcRow(table, row)) changed = true; });
+    return changed;
+  };
+
+  S.formulaUsesColumn = function (table, colId) {
+    return !!(table && Array.isArray(table.columns) && table.columns.some(function (c) {
+      return S.isComputedColumn(c) && (c.formula.a === colId || c.formula.b === colId);
+    }));
+  };
+
+  /* Human-readable formula, e.g. «(العيار × وزن الذهب) ÷ 875». */
+  S.formulaText = function (table, col) {
+    if (!S.isComputedColumn(col) || !table) return '';
+    const nameOf = function (id) {
+      const c = table.columns.find(function (x) { return x.id === id; });
+      return c ? c.name : id;
+    };
+    return '(' + nameOf(col.formula.a) + ' × ' + nameOf(col.formula.b) + ') ÷ ' + S.formatNumber(Number(col.formula.div));
+  };
+
   S.sanitizeFilename = function (name) {
     return String(name == null ? '' : name).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() || 'ملف';
   };

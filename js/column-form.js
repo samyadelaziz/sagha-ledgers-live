@@ -29,10 +29,11 @@
 
     const insertAfter = opts.insertAfter || null;
     const current = editing || { name: '', type: 'text', unit: '', options: [], total: true };
+    const isComputed = !!(editing && S.isComputedColumn(editing));
     const isCurrency = current.type === 'currency';
     const typeCards = S.TYPE_ORDER.map(function (type) {
       const meta = S.COLUMN_TYPES[type];
-      return '<label class="type-option"><input type="radio" name="col-type" value="' + type + '"' + (current.type === type ? ' checked' : '') + '>' +
+      return '<label class="type-option"><input type="radio" name="col-type" value="' + type + '"' + (current.type === type ? ' checked' : '') + (isComputed ? ' disabled' : '') + '>' +
         '<span class="type-card"><svg class="icon"><use href="#' + meta.icon + '"/></svg><span>' + meta.label + '</span></span></label>';
     }).join('');
 
@@ -47,6 +48,9 @@
             '<p>' + (editing ? 'عدّل الاسم أو النوع أو الإعدادات، وستُحدَّث كل القيود تلقائيًا.' : 'اختر اسم العمود ونوع البيانات، وسيظهر فورًا في ' + esc(scopeLabel) + '.') + '</p></div>' +
           '</div>' +
           '<form id="column-form" novalidate>' +
+            (isComputed
+              ? '<div class="form-note" data-computed-note><svg class="icon"><use href="#i-lock"/></svg><span>هذا العمود <strong>محسوب تلقائيًا</strong>: ' + esc(S.formulaText(table, editing)) + '. يمكنك تغيير اسمه أو وحدته أو الإجمالي، وتُحدَّث قيمه تلقائيًا مع كل تعديل.</span></div>'
+              : '') +
             '<div class="form-field" data-field="name">' +
               '<label class="form-label" for="col-name">اسم العمود <span class="req">*</span></label>' +
               '<input type="text" class="form-input" id="col-name" maxlength="40" placeholder="مثال: وزن القطعة، اسم العميل..." value="' + esc(current.name || '') + '" autocomplete="off">' +
@@ -195,6 +199,7 @@
                 if (v && !colOptions.includes(v)) row.cells[editing.id] = '';
               });
             }
+            S.recalcTable(table);
             close();
             S.saveState();
             S.renderSummary(false);

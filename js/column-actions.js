@@ -46,6 +46,18 @@
     const col = table.columns.find(function (c) { return c.id === colId; });
     if (!col) return;
 
+    if (S.isComputedColumn(col)) {
+      S.toast('العمود «' + col.name + '» محسوب تلقائيًا ولا يمكن حذفه.', 'info', { duration: 5500 });
+      return;
+    }
+    if (S.formulaUsesColumn(table, colId)) {
+      const computedNames = table.columns.filter(function (c) {
+        return S.isComputedColumn(c) && (c.formula.a === colId || c.formula.b === colId);
+      }).map(function (c) { return '«' + c.name + '»'; }).join(' و');
+      S.toast('لا يمكن حذف العمود «' + col.name + '» لأنه مستخدم في معادلة العمود ' + computedNames + '.', 'info', { duration: 6000 });
+      return;
+    }
+
     if (table.columns.length <= 1) {
       S.toast('لا يمكن حذف العمود الوحيد في الجدول. أضف عمودًا آخر أولًا.', 'info');
       return;

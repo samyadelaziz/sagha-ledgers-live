@@ -209,15 +209,31 @@
     const index = table.columns.findIndex(function (c) { return c.id === colId; });
     if (index < 0) return;
     const multi = S.isMultiLedger(ledger);
-    S.openPopover(anchor, [
-      { header: table.columns[index].name + (multi ? ' • ' + table.name : '') },
+    const col = table.columns[index];
+    const computed = S.isComputedColumn(col);
+    const feedsFormula = !computed && S.formulaUsesColumn(table, colId);
+    const items = [
+      { header: col.name + (multi ? ' • ' + table.name : '') + (computed ? ' • محسوب تلقائيًا' : '') }
+    ];
+    if (computed) {
+      items.push({ icon: 'lock', label: 'المعادلة: ' + S.formulaText(table, col), disabled: true });
+      items.push({ separator: true });
+    } else if (feedsFormula) {
+      items.push({ icon: 'lock', label: 'مستخدم في معادلة عمود محسوب', disabled: true });
+      items.push({ separator: true });
+    }
+    items.push(
       { icon: 'edit', label: 'تعديل العمود', onClick: function () { S.openColumnModal({ mode: 'edit', colId: colId, tableId: table.id }); } },
       { icon: 'plus', label: 'إضافة عمود بعده', onClick: function () { S.openColumnModal({ mode: 'add', insertAfter: colId, tableId: table.id }); } },
       { icon: 'arrow-right', label: 'تقديم العمود', disabled: index === 0, onClick: function () { S.moveColumn(table.id, colId, -1); } },
       { icon: 'arrow-left', label: 'تأخير العمود', disabled: index === table.columns.length - 1, onClick: function () { S.moveColumn(table.id, colId, 1); } },
       { separator: true },
-      { icon: 'trash', label: 'حذف العمود', danger: true, onClick: function () { S.requestDeleteColumn(table.id, colId); } }
-    ]);
+      {
+        icon: 'trash', label: 'حذف العمود', danger: true, disabled: computed || feedsFormula,
+        onClick: function () { S.requestDeleteColumn(table.id, colId); }
+      }
+    );
+    S.openPopover(anchor, items);
   }
 
   /* Toolbar "add column": on multi-table ledgers, pick which table first. */
@@ -277,6 +293,19 @@
     }
   }
 
+  /* After a formula input changes, recalculate the computed cells of that row
+     in place (keeps focus and typing in the input untouched). */
+  function syncComputedRow(table, row, tr) {
+    if (!table || !row) return;
+    S.recalcRow(table, row);
+    if (!tr) return;
+    table.columns.forEach(function (col) {
+      if (!S.isComputedColumn(col)) return;
+      const td = tr.querySelector('td[data-col-id="' + col.id + '"]');
+      if (td) td.innerHTML = S.renderCell(row, col, 0, false, table);
+    });
+  }
+
   function handleCellEdit(e) {
     const el = e.target.closest && e.target.closest('[data-cell-input]');
     if (!el || !inTable(el)) return;
@@ -289,6 +318,9 @@
       S.autoGrow(el);
     }
     ctx.row.cells[ctx.col.id] = value;
+    if (S.formulaUsesColumn(ctx.table, ctx.col.id)) {
+      syncComputedRow(ctx.table, ctx.row, el.closest('tr[data-row-id]'));
+    }
 
     if (S.isNumericType(ctx.col.type)) {
       const invalid = value.trim() !== '' && !Number.isFinite(S.parseNumber(value));
@@ -318,6 +350,9 @@
       el.removeAttribute('title');
       if (ctx.row.cells[ctx.col.id] !== '') {
         ctx.row.cells[ctx.col.id] = '';
+        if (S.formulaUsesColumn(ctx.table, ctx.col.id)) {
+          syncComputedRow(ctx.table, ctx.row, el.closest('tr[data-row-id]'));
+        }
         S.scheduleSummary();
         S.scheduleSave();
       }
@@ -332,6 +367,9 @@
       el.removeAttribute('title');
       if (ctx.row.cells[ctx.col.id] !== normalized) {
         ctx.row.cells[ctx.col.id] = normalized;
+        if (S.formulaUsesColumn(ctx.table, ctx.col.id)) {
+          syncComputedRow(ctx.table, ctx.row, el.closest('tr[data-row-id]'));
+        }
         S.scheduleSummary();
         S.scheduleSave();
       }

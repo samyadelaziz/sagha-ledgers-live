@@ -914,6 +914,22 @@ h1, h2, h3, p { margin-top: 0; }
   line-height: 1.65;
 }
 
+/* Auto-computed (formula) columns, e.g. «القيمة» in جدول شغل */
+.ledger-table thead th.is-computed .th-name { color: #245f4b; }
+.th-auto {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(44, 122, 88, 0.13);
+  color: #256650;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.7;
+}
+.ledger-table tbody td.is-computed { background: rgba(44, 122, 88, 0.055); }
+.ledger-table tbody tr:hover td.is-computed { background: rgba(44, 122, 88, 0.09); }
+.cell-static.cell-computed { color: #23664f; font-weight: 700; cursor: default; }
+
 .th-menu-btn {
   width: 26px;
   height: 26px;
@@ -1390,6 +1406,21 @@ textarea.cell-note {
 .form-error { display: none; margin: 5px 2px 0; color: #b3463b; font-size: 11.5px; }
 .form-field.has-error .form-error { display: block; }
 .form-hint { margin: 5px 2px 0; color: #908775; font-size: 11.5px; line-height: 1.7; }
+.form-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 9px 11px;
+  border: 1px solid #d5e5dc;
+  border-radius: 11px;
+  background: #f2f8f5;
+  color: #3d5a4f;
+  font-size: 12px;
+  line-height: 1.75;
+}
+.form-note .icon { width: 16px; height: 16px; flex: none; margin-top: 3px; color: #2c7a58; }
+.form-note strong { color: #1f5a44; font-weight: 700; }
 
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
@@ -1421,6 +1452,7 @@ textarea.cell-note {
 }
 .type-option input:checked + .type-card .icon { color: #9a7225; }
 .type-option input:focus-visible + .type-card { outline: 2px solid #c9a75f; outline-offset: 2px; }
+.type-option input:disabled + .type-card { opacity: 0.55; cursor: not-allowed; }
 
 .switch-row {
   display: flex;
