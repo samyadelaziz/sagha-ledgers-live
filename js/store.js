@@ -79,6 +79,45 @@
     return rows;
   }
 
+  function normalizeUsers(rawSecurity) {
+    const users = [];
+    const rawUsers = rawSecurity && Array.isArray(rawSecurity.users) ? rawSecurity.users : [];
+    const usedIds = new Set();
+    const usedNames = new Set();
+    rawUsers.forEach(function (u) {
+      if (!u || typeof u !== 'object') return;
+      const username = String(u.username == null ? '' : u.username).trim().toLowerCase();
+      const salt = typeof u.salt === 'string' ? u.salt : '';
+      const hash = typeof u.hash === 'string' ? u.hash : '';
+      if (!username || !salt || !hash || usedNames.has(username)) return;
+      let id = S.safeId(u.id);
+      if (!id || usedIds.has(id)) id = S.uid('usr');
+      usedIds.add(id);
+      usedNames.add(username);
+      const name = S.cleanInline(u.name, 40) || username;
+      let perms;
+      if (typeof S.normalizePerms === 'function') {
+        perms = S.normalizePerms(u.perms, 'viewer');
+      } else {
+        perms = u.perms && typeof u.perms === 'object' ? Object.assign({}, u.perms) : {};
+      }
+      const now = Date.now();
+      users.push({
+        id: id,
+        name: name,
+        username: username,
+        perms: perms,
+        active: u.active !== false,
+        salt: salt,
+        hash: hash,
+        algo: typeof u.algo === 'string' && u.algo ? u.algo : 'pbkdf2-sha256-120000',
+        createdAt: Number.isFinite(u.createdAt) ? u.createdAt : now,
+        lastLoginAt: Number.isFinite(u.lastLoginAt) ? u.lastLoginAt : null
+      });
+    });
+    return { users: users };
+  }
+
   S.normalizeState = function (raw) {
     if (!raw || typeof raw !== 'object' || !raw.ledgers || typeof raw.ledgers !== 'object') return null;
 
@@ -120,6 +159,7 @@
         sample: typeof rawMeta.sample === 'boolean' ? rawMeta.sample : false,
         noticeDismissed: typeof rawMeta.noticeDismissed === 'boolean' ? rawMeta.noticeDismissed : false
       },
+      security: normalizeUsers(raw.security),
       ledgers
     };
   };

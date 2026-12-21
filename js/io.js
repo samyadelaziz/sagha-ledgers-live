@@ -23,6 +23,7 @@
   }
 
   S.exportCSV = function () {
+    if (!S.requirePerm('export')) return;
     const ledger = S.currentLedger();
     if (!ledger) return;
     const rows = S.getVisibleRows();
@@ -39,6 +40,7 @@
   };
 
   S.exportBackup = function () {
+    if (!S.requirePerm('backup')) return;
     const payload = {
       app: S.APP_TAG,
       version: S.APP_VERSION,
@@ -52,6 +54,7 @@
 
   S.importFile = function (file) {
     if (!file) return;
+    if (!S.requirePerm('backup')) return;
     if (file.size > 20 * 1024 * 1024) {
       S.toast('حجم الملف كبير جدًا (الحد الأقصى 20 ميجابايت).', 'error');
       return;
@@ -72,6 +75,7 @@
   };
 
   S.handleImportPayload = function (parsed, fileName) {
+    if (!S.requirePerm('backup')) return;
     let raw = parsed;
     if (parsed && typeof parsed === 'object' && parsed.app === S.APP_TAG && parsed.data && typeof parsed.data === 'object') {
       raw = parsed.data;
@@ -98,8 +102,8 @@
         S.flashRowId = null;
         S.closePopover(false);
         S.saveState();
-        S.renderAll({ animate: true, resetScroll: true });
-        S.toast('تم استيراد النسخة الاحتياطية بنجاح', 'success');
+        const stillIn = S.authRecheck('تم استيراد النسخة الاحتياطية. سجّل الدخول بحساب موجود في النسخة المستوردة للمتابعة.');
+        if (stillIn) S.toast('تم استيراد النسخة الاحتياطية بنجاح', 'success');
       }
     });
   };

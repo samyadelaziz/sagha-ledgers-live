@@ -3,6 +3,7 @@
   'use strict';
 
   S.moveColumn = function (colId, direction) {
+    if (!S.requirePerm('manageColumns')) return;
     const ledger = S.currentLedger();
     const index = ledger.columns.findIndex(function (c) { return c.id === colId; });
     if (index < 0) return;
@@ -16,6 +17,7 @@
   };
 
   S.undoDeleteColumn = function (ledgerId, col, index, values) {
+    if (!S.requirePerm('manageColumns')) return;
     const ledger = S.state.ledgers[ledgerId];
     if (!ledger || ledger.columns.some(function (c) { return c.id === col.id; })) return;
     ledger.columns.splice(Math.min(index, ledger.columns.length), 0, col);
@@ -32,6 +34,7 @@
   };
 
   S.requestDeleteColumn = function (colId) {
+    if (!S.requirePerm('manageColumns')) return;
     const ledger = S.currentLedger();
     const ledgerId = ledger.id;
     const col = ledger.columns.find(function (c) { return c.id === colId; });

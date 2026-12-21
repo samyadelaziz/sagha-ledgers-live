@@ -39,6 +39,7 @@
 
   S.addRow = function (options) {
     options = options || {};
+    if (!S.requirePerm('editRows')) return;
     const ledger = S.currentLedger();
     if (!ledger) return;
     const row = { id: S.uid('row'), cells: {} };
@@ -73,6 +74,7 @@
   };
 
   S.duplicateRow = function (rowId) {
+    if (!S.requirePerm('editRows')) return;
     const ledger = S.currentLedger();
     const index = ledger.rows.findIndex(function (r) { return r.id === rowId; });
     if (index < 0) return;
@@ -90,6 +92,7 @@
   };
 
   S.deleteRow = function (rowId) {
+    if (!S.requirePerm('editRows')) return;
     const ledger = S.currentLedger();
     const index = ledger.rows.findIndex(function (r) { return r.id === rowId; });
     if (index < 0) return;
@@ -110,6 +113,7 @@
   };
 
   S.undoDeleteRow = function (ledgerId, row, index) {
+    if (!S.requirePerm('editRows')) return;
     const ledger = S.state.ledgers[ledgerId];
     if (!ledger || ledger.rows.some(function (r) { return r.id === row.id; })) return;
     ledger.rows.splice(Math.min(index, ledger.rows.length), 0, row);
@@ -132,6 +136,7 @@
   };
 
   S.undoClearLedger = function (ledgerId, backupRows) {
+    if (!S.requirePerm('clear')) return;
     const ledger = S.state.ledgers[ledgerId];
     if (!ledger) return;
     const existing = new Set(ledger.rows.map(function (r) { return r.id; }));
@@ -148,6 +153,7 @@
   };
 
   S.clearLedgerRows = function () {
+    if (!S.requirePerm('clear')) return;
     const ledger = S.currentLedger();
     const ledgerId = ledger.id;
     if (!ledger.rows.length) {
@@ -179,6 +185,7 @@
   };
 
   S.clearAllSampleRows = function () {
+    if (!S.requirePerm('clear')) return;
     const total = S.getTotalRows();
     if (!total) {
       S.toast('جميع الدفاتر فارغة بالفعل.', 'info');
@@ -242,6 +249,7 @@
   };
 
   S.restoreSampleLedger = function () {
+    if (!S.requirePerm('clear')) return;
     const ledger = S.currentLedger();
     const ledgerId = ledger.id;
     S.openConfirm({

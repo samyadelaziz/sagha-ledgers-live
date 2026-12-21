@@ -145,6 +145,7 @@
   };
 
   S.runPrint = function (ledgerIds, title, message) {
+    if (!S.requirePerm('export')) return;
     S.closePopover(false);
     S.closeModal();
     const previousTitle = document.title;
@@ -181,6 +182,7 @@
   };
 
   S.printLedger = function () {
+    if (!S.requirePerm('export')) return;
     const ledger = S.currentLedger();
     if (!ledger) return;
     S.runPrint(
@@ -191,6 +193,7 @@
   };
 
   S.printAllLedgers = function () {
+    if (!S.requirePerm('export')) return;
     const ids = S.LEDGER_DEFS.map(function (d) { return d.id; });
     S.runPrint(
       ids,

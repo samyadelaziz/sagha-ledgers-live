@@ -193,6 +193,7 @@
         sample: true,
         noticeDismissed: false
       },
+      security: { users: [] },
       ledgers
     };
   };

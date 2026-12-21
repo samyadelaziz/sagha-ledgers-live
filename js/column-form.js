@@ -17,6 +17,7 @@
 
   S.openColumnModal = function (opts) {
     opts = opts || {};
+    if (!S.requirePerm('manageColumns')) return;
     const mode = opts.mode === 'edit' ? 'edit' : 'add';
     const ledger = S.currentLedger();
     const editing = mode === 'edit' ? ledger.columns.find(function (c) { return c.id === opts.colId; }) : null;

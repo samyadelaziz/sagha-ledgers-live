@@ -52,24 +52,31 @@
 
   /* ---------- Ledger menu ---------- */
   function openLedgerMenu(anchor) {
+    if (!(S.hasPerm('export') || S.hasPerm('backup') || S.hasPerm('clear'))) return;
     S.togglePopover(anchor, function () {
       const ledger = S.currentLedger();
-      return [
-        { header: ledger.name },
-        { icon: 'sheet', label: 'Excel — هذا الدفتر (.xlsx)', onClick: S.exportLedgerExcel },
-        { icon: 'file-down', label: 'PDF — هذا الدفتر', onClick: S.printLedger },
-        { icon: 'download', label: 'CSV — هذا الدفتر', onClick: S.exportCSV },
-        { separator: true },
-        { icon: 'layers', label: 'نسخة احتياطية شاملة (JSON)', onClick: S.exportBackup },
-        { separator: true },
-        { icon: 'eraser', label: 'تفريغ قيود هذا الدفتر', danger: true, disabled: ledger.rows.length === 0, onClick: S.clearLedgerRows },
-        { icon: 'rotate', label: 'استعادة النموذج التجريبي', onClick: S.restoreSampleLedger }
-      ];
+      const items = [{ header: ledger.name }];
+      if (S.hasPerm('export')) {
+        items.push({ icon: 'sheet', label: 'Excel — هذا الدفتر (.xlsx)', onClick: S.exportLedgerExcel });
+        items.push({ icon: 'file-down', label: 'PDF — هذا الدفتر', onClick: S.printLedger });
+        items.push({ icon: 'download', label: 'CSV — هذا الدفتر', onClick: S.exportCSV });
+      }
+      if (S.hasPerm('backup')) {
+        items.push({ separator: true });
+        items.push({ icon: 'layers', label: 'نسخة احتياطية شاملة (JSON)', onClick: S.exportBackup });
+      }
+      if (S.hasPerm('clear')) {
+        items.push({ separator: true });
+        items.push({ icon: 'eraser', label: 'تفريغ قيود هذا الدفتر', danger: true, disabled: ledger.rows.length === 0, onClick: S.clearLedgerRows });
+        items.push({ icon: 'rotate', label: 'استعادة النموذج التجريبي', onClick: S.restoreSampleLedger });
+      }
+      return items;
     });
   }
 
   /* ---------- Export menu (current ledger) ---------- */
   function openExportMenu(anchor) {
+    if (!S.requirePerm('export')) return;
     S.togglePopover(anchor, function () {
       const ledger = S.currentLedger();
       return [
@@ -83,21 +90,24 @@
 
   /* ---------- Backup menu (all ledgers) ---------- */
   function openBackupMenu(anchor) {
+    if (!S.requirePerm('backup')) return;
     S.togglePopover(anchor, function () {
       const total = S.getTotalRows();
-      return [
-        { header: 'نسخة احتياطية لكل الدفاتر' },
-        { icon: 'download', label: 'JSON — للاستعادة داخل التطبيق', onClick: S.exportBackup },
-        { icon: 'sheet', label: 'Excel — كل الدفاتر (' + total + ' قيد)', onClick: S.exportExcelAll },
-        { icon: 'file-down', label: 'PDF — كل الدفاتر', onClick: S.printAllLedgers },
-        { separator: true },
-        { icon: 'upload', label: 'استيراد نسخة JSON', onClick: function () { S.els.fileImport.click(); } }
-      ];
+      const items = [{ header: 'نسخة احتياطية لكل الدفاتر' }];
+      items.push({ icon: 'download', label: 'JSON — للاستعادة داخل التطبيق', onClick: S.exportBackup });
+      if (S.hasPerm('export')) {
+        items.push({ icon: 'sheet', label: 'Excel — كل الدفاتر (' + total + ' قيد)', onClick: S.exportExcelAll });
+        items.push({ icon: 'file-down', label: 'PDF — كل الدفاتر', onClick: S.printAllLedgers });
+      }
+      items.push({ separator: true });
+      items.push({ icon: 'upload', label: 'استيراد نسخة JSON', onClick: function () { S.els.fileImport.click(); } });
+      return items;
     });
   }
 
   /* ---------- Column header menu ---------- */
   function openColumnMenu(anchor, colId) {
+    if (!S.requirePerm('manageColumns')) return;
     const ledger = S.currentLedger();
     const index = ledger.columns.findIndex(function (c) { return c.id === colId; });
     if (index < 0) return;
@@ -136,6 +146,7 @@
   function handleCellEdit(e) {
     const el = e.target.closest && e.target.closest('[data-cell-input]');
     if (!el || !S.els.tableBody.contains(el)) return;
+    if (!S.hasPerm('editRows')) return;
     const ctx = cellContext(el);
     if (!ctx) return;
     let value = el.value;
@@ -161,6 +172,7 @@
   function handleFocusOut(e) {
     const el = e.target.closest && e.target.closest('.cell-input.num');
     if (!el || !S.els.tableBody.contains(el)) return;
+    if (!S.hasPerm('editRows')) return;
     const ctx = cellContext(el);
     if (!ctx) return;
     const raw = el.value;
@@ -242,16 +254,18 @@
     const btn = e.target.closest('[data-action]');
     if (!btn || !S.els.tableBody.contains(btn)) return;
     const action = btn.dataset.action;
-    if (action === 'delete-row') {
+    if (action === 'clear-search') {
+      S.clearSearch();
+    } else if (action === 'add-row-empty') {
+      S.addRow();
+    } else if (action === 'delete-row') {
+      if (!S.requirePerm('editRows')) return;
       const tr = btn.closest('tr[data-row-id]');
       if (tr) S.deleteRow(tr.dataset.rowId);
     } else if (action === 'duplicate-row') {
+      if (!S.requirePerm('editRows')) return;
       const tr = btn.closest('tr[data-row-id]');
       if (tr) S.duplicateRow(tr.dataset.rowId);
-    } else if (action === 'add-row-empty') {
-      S.addRow();
-    } else if (action === 'clear-search') {
-      S.clearSearch();
     }
   }
 
@@ -262,7 +276,10 @@
       return;
     }
     const menuBtn = e.target.closest('[data-action="col-menu"]');
-    if (menuBtn) openColumnMenu(menuBtn, menuBtn.dataset.colId);
+    if (menuBtn) {
+      if (!S.requirePerm('manageColumns')) return;
+      openColumnMenu(menuBtn, menuBtn.dataset.colId);
+    }
   }
 
   /* ---------- Popover outside click / scroll / keyboard ---------- */
@@ -341,10 +358,13 @@
     S.els.btnLedgerMenu.addEventListener('click', function () { openLedgerMenu(S.els.btnLedgerMenu); });
     S.els.btnBackup.addEventListener('click', function () { openBackupMenu(S.els.btnBackup); });
     S.els.btnFooterBackup.addEventListener('click', function () { openBackupMenu(S.els.btnFooterBackup); });
-    S.els.btnImport.addEventListener('click', function () { S.els.fileImport.click(); });
+    S.els.btnImport.addEventListener('click', function () {
+      if (!S.requirePerm('backup')) return;
+      S.els.fileImport.click();
+    });
     S.els.fileImport.addEventListener('change', function (e) {
       const file = e.target.files && e.target.files[0];
-      if (file) S.importFile(file);
+      if (file && S.hasPerm('backup')) S.importFile(file);
       e.target.value = '';
     });
 
@@ -367,25 +387,26 @@
     });
   }
 
+  function enterApp() {
+    S.initAccountUI();
+    S.setSaveStatus('saved');
+    S.renderAll({ animate: true, resetScroll: true });
+  }
+
   function init() {
     cacheEls();
     renderToday();
 
     const stored = S.readStoredState();
-    let fresh = false;
     if (stored) {
       S.state = stored;
     } else {
       S.state = S.createDefaultState();
-      fresh = true;
     }
 
-    S.setSaveStatus('saved');
     bindEvents();
-    S.renderAll({ animate: true, resetScroll: true });
-
-    if (fresh || !S.state.meta.lastSaved) S.saveState({ silent: true });
-    else S.setSaveStatus('saved');
+    /* The app stays hidden behind the auth gate until a user is set up and signed in. */
+    S.authInit({ onEnter: enterApp });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

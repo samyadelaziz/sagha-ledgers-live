@@ -385,6 +385,7 @@
 
   /* ---------- Public export functions ---------- */
   S.exportLedgerExcel = function () {
+    if (!S.requirePerm('export')) return;
     const ledger = S.currentLedger();
     if (!ledger) return;
     const bytes = buildXlsx([sheetFromLedger(ledger)]);
@@ -394,6 +395,7 @@
   };
 
   S.exportExcelAll = function () {
+    if (!S.requirePerm('export')) return;
     const sheets = [];
     const usedNames = new Set();
     let totalRows = 0;
