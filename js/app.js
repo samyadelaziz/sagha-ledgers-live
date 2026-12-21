@@ -4,6 +4,11 @@
 
   function cacheEls() {
     const $ = S.$;
+    S.els.app = $('.app');
+    S.els.sidebar = $('#sidebar');
+    S.els.btnSidebarClose = $('#btn-sidebar-close');
+    S.els.btnSidebarOpen = $('#btn-sidebar-open');
+    S.els.sidebarBackdrop = $('#sidebar-backdrop');
     S.els.nav = $('#ledger-nav');
     S.els.todayDate = $('#today-date');
     S.els.sampleBanner = $('#sample-banner');
@@ -41,6 +46,92 @@
     S.els.modalRoot = $('#modal-root');
     S.els.toastRoot = $('#toast-root');
     S.els.fileImport = $('#file-import');
+  }
+
+  /* ---------- Hideable sidebar ----------
+     Desktop: docked sidebar that can be collapsed with its X button; the choice
+     is remembered on this device. Narrow screens (<= 1080px): the sidebar is an
+     off-canvas drawer, hidden by default, that auto-closes after picking a ledger,
+     tapping the backdrop, or pressing Escape. */
+  const SIDEBAR_PREF_KEY = 'sagha_ledgers_sidebar_v1';
+  const SIDEBAR_MOBILE_QUERY = '(max-width: 1080px)';
+  let lastSidebarMobile = false;
+
+  function sidebarIsMobile() {
+    return !!(window.matchMedia && window.matchMedia(SIDEBAR_MOBILE_QUERY).matches);
+  }
+
+  function readSidebarHiddenPref() {
+    try { return window.localStorage.getItem(SIDEBAR_PREF_KEY) === 'hidden'; } catch (err) { return false; }
+  }
+
+  function writeSidebarHiddenPref(hidden) {
+    try { window.localStorage.setItem(SIDEBAR_PREF_KEY, hidden ? 'hidden' : 'shown'); } catch (err) { /* ignore */ }
+  }
+
+  function sidebarIsHidden() {
+    return S.els.app.classList.contains('is-sidebar-hidden');
+  }
+
+  function applySidebarState() {
+    const hidden = sidebarIsHidden();
+    const mobile = sidebarIsMobile();
+    const drawerOpen = mobile && !hidden;
+    if (S.els.sidebar) {
+      S.els.sidebar.setAttribute('aria-hidden', hidden ? 'true' : 'false');
+      if ('inert' in S.els.sidebar) S.els.sidebar.inert = hidden;
+    }
+    if (S.els.sidebarBackdrop) S.els.sidebarBackdrop.hidden = !drawerOpen;
+    if (S.els.btnSidebarOpen) {
+      S.els.btnSidebarOpen.setAttribute('aria-expanded', hidden ? 'false' : 'true');
+      const label = mobile ? 'فتح القائمة الجانبية' : 'إظهار القائمة الجانبية';
+      S.els.btnSidebarOpen.setAttribute('aria-label', label);
+      S.els.btnSidebarOpen.title = label;
+    }
+    document.body.classList.toggle('sidebar-drawer-open', drawerOpen);
+  }
+
+  function setSidebarHidden(hidden, options) {
+    options = options || {};
+    const mobile = sidebarIsMobile();
+    S.els.app.classList.toggle('is-sidebar-hidden', hidden);
+    if (!mobile) writeSidebarHiddenPref(hidden);
+    applySidebarState();
+
+    if (!hidden) {
+      const focusTarget = mobile
+        ? (S.els.sidebar.querySelector('.nav-item.is-active') || S.els.btnSidebarClose)
+        : S.els.btnSidebarClose;
+      if (focusTarget) {
+        try { focusTarget.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+      }
+    } else if (options.restoreFocus && S.els.btnSidebarOpen) {
+      try { S.els.btnSidebarOpen.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+    }
+  }
+
+  function onSidebarBreakpointChange() {
+    const mobile = sidebarIsMobile();
+    if (mobile === lastSidebarMobile) return;
+    lastSidebarMobile = mobile;
+    if (S.popoverState) S.closePopover(false);
+    /* Entering the narrow layout always starts with the drawer closed;
+       returning to desktop restores the saved desktop preference. */
+    const hidden = mobile ? true : readSidebarHiddenPref();
+    S.els.app.classList.toggle('is-sidebar-hidden', hidden);
+    applySidebarState();
+  }
+
+  function initSidebar() {
+    lastSidebarMobile = sidebarIsMobile();
+    const hidden = lastSidebarMobile ? true : readSidebarHiddenPref();
+    S.els.app.classList.toggle('is-sidebar-hidden', hidden);
+    applySidebarState();
+    if (window.matchMedia) {
+      const mq = window.matchMedia(SIDEBAR_MOBILE_QUERY);
+      if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onSidebarBreakpointChange);
+      else if (typeof mq.addListener === 'function') mq.addListener(onSidebarBreakpointChange);
+    }
   }
 
   function renderToday() {
@@ -329,10 +420,16 @@
 
   /* ---------- Popover outside click / scroll / keyboard ---------- */
   function onDocPointerDown(e) {
-    if (!S.popoverState) return;
-    const el = S.els.popover;
     const t = e.target;
     if (!(t instanceof Node)) return;
+    /* On narrow screens, tapping anywhere outside the open drawer (backdrop,
+       page content, or a popover attached to it) auto-hides the drawer. */
+    if (sidebarIsMobile() && !sidebarIsHidden() &&
+        !S.els.sidebar.contains(t) && !S.els.btnSidebarOpen.contains(t)) {
+      setSidebarHidden(true);
+    }
+    if (!S.popoverState) return;
+    const el = S.els.popover;
     if (el.contains(t)) return;
     if (S.popoverState.anchor && S.popoverState.anchor.contains(t)) return;
     S.closePopover(false);
@@ -351,6 +448,11 @@
     if (e.key === 'Escape') {
       if (S.popoverState) { e.preventDefault(); S.closePopover(true); return; }
       if (S.els.modalRoot.firstElementChild) { e.preventDefault(); S.closeModal(); return; }
+      if (sidebarIsMobile() && !sidebarIsHidden()) {
+        e.preventDefault();
+        setSidebarHidden(true, { restoreFocus: true });
+        return;
+      }
     }
     if (e.key === 'Tab' && S.els.modalRoot.firstElementChild) {
       const modal = S.els.modalRoot.querySelector('.modal');
@@ -370,8 +472,15 @@
   function bindEvents() {
     S.els.nav.addEventListener('click', function (e) {
       const btn = e.target.closest('[data-ledger]');
-      if (btn) S.switchLedger(btn.dataset.ledger);
+      if (!btn) return;
+      S.switchLedger(btn.dataset.ledger);
+      /* Auto-hide the mobile drawer once the ledger is chosen. */
+      if (sidebarIsMobile() && !sidebarIsHidden()) setSidebarHidden(true);
     });
+
+    S.els.btnSidebarOpen.addEventListener('click', function () { setSidebarHidden(false); });
+    S.els.btnSidebarClose.addEventListener('click', function () { setSidebarHidden(true, { restoreFocus: true }); });
+    S.els.sidebarBackdrop.addEventListener('click', function () { setSidebarHidden(true, { restoreFocus: true }); });
 
     S.els.btnClearAllSample.addEventListener('click', S.clearAllSampleRows);
     S.els.btnDismissSample.addEventListener('click', function () {
@@ -437,6 +546,7 @@
   }
 
   function enterApp() {
+    applySidebarState();
     S.initAccountUI();
     S.setSaveStatus('saved');
     S.renderAll({ animate: true, resetScroll: true });
@@ -445,6 +555,7 @@
   function init() {
     cacheEls();
     renderToday();
+    initSidebar();
 
     const stored = S.readStoredState();
     if (stored) {

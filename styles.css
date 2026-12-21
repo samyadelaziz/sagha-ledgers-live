@@ -109,6 +109,74 @@ h1, h2, h3, p { margin-top: 0; }
   box-shadow: 12px 0 44px rgba(9, 15, 21, 0.15);
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  transition: transform 0.28s cubic-bezier(0.2, 0.75, 0.25, 1), visibility 0s linear 0s;
+}
+
+/* Sidebar hidden (desktop collapse + mobile drawer closed). The drawer sits on
+   the inline-start side — the right edge in RTL — so it slides out that way. */
+.app.is-sidebar-hidden .sidebar {
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 0.28s cubic-bezier(0.2, 0.75, 0.25, 1), visibility 0s linear 0.28s;
+}
+[dir="ltr"] .app.is-sidebar-hidden .sidebar { transform: translateX(-100%); }
+
+.sidebar-close {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  margin-inline-start: auto;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #d9d0be;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+.sidebar-close:hover { background: rgba(255, 255, 255, 0.13); border-color: rgba(255, 255, 255, 0.2); color: #fff; }
+.sidebar-close .icon { width: 15px; height: 15px; stroke-width: 2.1; }
+
+/* Floating button that stays visible while the sidebar is hidden */
+.sidebar-open {
+  position: fixed;
+  top: 14px;
+  inset-inline-start: 14px;
+  z-index: 38;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(224, 186, 107, 0.4);
+  border-radius: 14px;
+  background: linear-gradient(155deg, #21384b 0%, #122330 55%, #0e1a24 100%);
+  color: #f0d18e;
+  box-shadow: 0 12px 28px rgba(9, 15, 21, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px) scale(0.94);
+  transition: opacity 0.2s ease, transform 0.22s ease, visibility 0s linear 0.22s, background 0.18s ease, color 0.18s ease;
+}
+.sidebar-open .icon { width: 21px; height: 21px; stroke-width: 2; }
+.sidebar-open:hover { background: linear-gradient(155deg, #2a465d 0%, #172c3b 55%, #12212d 100%); color: #ffe3a6; }
+.sidebar-open:active { transform: scale(0.95); }
+.app.is-sidebar-hidden .sidebar-open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.2s ease, transform 0.22s ease, visibility 0s linear 0s, background 0.18s ease, color 0.18s ease;
+}
+
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: rgba(6, 12, 18, 0.56);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: fadeIn 0.2s ease both;
 }
 
 .sidebar::before {
@@ -337,7 +405,11 @@ h1, h2, h3, p { margin-top: 0; }
   background:
     radial-gradient(900px 440px at 94% -4%, rgba(199, 160, 82, 0.13), transparent 66%),
     radial-gradient(700px 520px at 0% 62%, rgba(69, 112, 118, 0.07), transparent 72%);
+  transition: margin-inline-start 0.28s cubic-bezier(0.2, 0.75, 0.25, 1);
 }
+.app.is-sidebar-hidden .main { margin-inline-start: 0; }
+/* Keep the date row clear of the floating open-sidebar button. */
+.app.is-sidebar-hidden .topline { padding-inline-start: 56px; }
 
 .main-inner {
   width: 100%;
@@ -1512,47 +1584,33 @@ textarea.cell-note {
 }
 
 @media (max-width: 1080px) {
+  /* Narrow screens: the sidebar becomes an off-canvas drawer that starts hidden.
+     It slides in from the right over a backdrop and auto-closes when a ledger is
+     chosen, when the backdrop is tapped, or on Escape. */
   .sidebar {
-    position: relative;
-    inset: auto;
-    width: 100%;
-    height: auto;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 14px;
-    padding: 13px 20px 10px;
-    overflow: visible;
-    border-inline-end: 0;
-    border-radius: 0 0 22px 22px;
-    box-shadow: 0 12px 34px rgba(9, 15, 21, 0.18);
+    width: min(304px, 86vw);
+    height: 100vh;
+    height: 100dvh;
+    z-index: 46;
+    padding: 22px 16px 16px;
+    overflow-y: auto;
+    border-inline-end: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: -18px 0 52px rgba(6, 12, 18, 0.45);
+    transform: translateX(100%);
+    visibility: hidden;
+    transition: transform 0.28s cubic-bezier(0.2, 0.75, 0.25, 1), visibility 0s linear 0.28s;
   }
-  .brand { padding: 0; flex: none; gap: 10px; }
-  .brand-mark { width: 40px; height: 40px; border-radius: 12px; }
-  .brand-mark .icon { width: 23px; height: 23px; }
-  .brand-name { font-size: 16px; }
-  .brand-sub { font-size: 10.5px; }
-  .nav-heading { display: none; }
-  .ledger-nav {
-    order: 3;
-    flex: 1 0 100%;
-    flex-direction: row;
-    gap: 5px;
-    overflow-x: auto;
-    padding: 2px 0 4px;
-    scrollbar-width: none;
+  [dir="ltr"] .sidebar { transform: translateX(-100%); }
+  .app:not(.is-sidebar-hidden) .sidebar,
+  [dir="ltr"] .app:not(.is-sidebar-hidden) .sidebar {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.28s cubic-bezier(0.2, 0.75, 0.25, 1), visibility 0s linear 0s;
   }
-  .ledger-nav::-webkit-scrollbar { display: none; }
-  .nav-item { flex: 0 0 auto; width: auto; gap: 7px; padding: 5px 10px 5px 7px; border-radius: 12px; }
-  .nav-item.is-active::before { display: none; }
-  .nav-icon { width: 31px; height: 31px; border-radius: 9px; }
-  .nav-icon .icon { width: 16px; height: 16px; }
-  .nav-name { flex: none; font-size: 12.5px; }
-  .nav-badge { min-width: 23px; height: 20px; padding: 0 5px; font-size: 10px; border-radius: 6px; }
-  .sidebar-foot { margin: 0; margin-inline-start: auto; padding: 0; flex-direction: row; align-items: center; gap: 8px; }
-  .storage-card, .side-version { display: none; }
-  .backup-actions { display: flex; gap: 6px; }
-  .side-btn { height: 36px; padding: 0 10px; font-size: 11.5px; }
+  .app.is-sidebar-hidden .topline,
+  .app:not(.is-sidebar-hidden) .topline { padding-inline-start: 58px; }
+  .sidebar-open { top: 12px; inset-inline-start: 12px; width: 42px; height: 42px; border-radius: 13px; }
+  body.sidebar-drawer-open { overflow: hidden; }
 
   .main { margin-inline-start: 0; }
   .main-inner { padding: 18px 22px 28px; }
@@ -1623,13 +1681,8 @@ textarea.cell-note {
 }
 
 @media (max-width: 480px) {
-  .sidebar { padding: 11px 13px 9px; gap: 7px 10px; }
-  .brand-sub { font-size: 9.5px; }
-  .side-btn { width: 35px; padding: 0; }
-  .side-btn span { display: none; }
   .toolbar-actions .btn-ghost span { display: none; }
   .toolbar-actions .btn-ghost { width: 38px; padding: 0; }
-  .nav-name { font-size: 12px; }
   .stat-card { flex-direction: column; align-items: flex-start; gap: 6px; min-height: 94px; padding: 10px 11px; }
   .stat-icon { width: 31px; height: 31px; border-radius: 9px; }
   .stat-icon .icon { width: 16px; height: 16px; }
@@ -1660,7 +1713,7 @@ textarea.cell-note {
   html, body { background: #fff !important; }
   body::before { display: none !important; }
 
-  .sidebar, .topline, .sample-banner, .page-actions, .table-toolbar,
+  .sidebar, .sidebar-open, .sidebar-backdrop, .topline, .sample-banner, .page-actions, .table-toolbar,
   .table-foot, .page-footer, .toast-root, .popover, .modal-overlay, .noscript { display: none !important; }
 
   .main { margin: 0 !important; background: #fff !important; min-height: 0 !important; }
@@ -1834,6 +1887,7 @@ textarea.cell-note {
    ============================================================ */
 body.auth-locked { overflow: hidden; }
 body.auth-locked .app,
+body.auth-locked .sidebar-backdrop,
 body.auth-locked #popover,
 body.auth-locked #modal-root,
 body.auth-locked .toast-root { display: none !important; }
