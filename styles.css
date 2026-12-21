@@ -546,6 +546,12 @@ h1, h2, h3, p { margin-top: 0; }
   margin-bottom: 19px;
 }
 
+/* Multi-table ledgers have twice the summary cards; give cards more room so
+   labels and large totals are never clipped. */
+.summary-grid.is-multi { grid-template-columns: repeat(auto-fit, minmax(228px, 1fr)); }
+.summary-grid.is-multi .stat-label { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.45; }
+.summary-grid.is-multi .stat-value { font-size: 20px; }
+
 .stat-card {
   position: relative;
   display: flex;
@@ -1089,6 +1095,77 @@ textarea.cell-note {
 .footer-link:hover { color: #6f5015; }
 
 /* ============================================================
+   Multi-table ledgers (دفتر التجار → شغل / كسر)
+   ============================================================ */
+.multi-add-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.multi-add-actions .btn { white-space: nowrap; }
+
+.table-card.is-toolbar-only { overflow: visible; }
+.table-card.is-toolbar-only .table-toolbar { border-bottom: 0; border-radius: var(--radius); }
+
+.multi-tables {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-top: 16px;
+}
+
+.sub-table-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.sub-table-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, #fffefb, #fdfbf7);
+}
+.sub-table-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sub-table-icon {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid rgba(0, 0, 0, 0.035);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.sub-table-icon .icon { width: 19px; height: 19px; stroke-width: 1.8; }
+.sub-table-copy { min-width: 0; }
+.sub-table-name {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.sub-table-meta { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
+.sub-table-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+
+.btn-sm { height: 34px; padding: 0 10px; border-radius: 10px; font-size: 12px; }
+.btn-sm .icon { width: 15px; height: 15px; }
+
+.sub-table-scroll { max-height: calc(100vh - 390px); min-height: 220px; }
+.sub-table-card .ledger-table thead th[data-type="text"] { min-width: 112px; }
+.sub-table-card .ledger-table thead th[data-type="note"] { min-width: 116px; }
+.sub-table-foot { padding: 8px 12px; }
+.sub-table-foot .foot-hint { font-size: 11px; }
+
+/* ============================================================
    Popover
    ============================================================ */
 .popover {
@@ -1480,6 +1557,10 @@ textarea.cell-note {
   .main { margin-inline-start: 0; }
   .main-inner { padding: 18px 22px 28px; }
   .table-scroll { max-height: 64vh; }
+
+  /* Stack the two tables of دفتر التجار on narrower screens so each keeps usable width */
+  .multi-tables { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 14px; }
+  .sub-table-scroll { max-height: 64vh; }
 }
 
 @media (max-width: 760px) {
@@ -1498,8 +1579,16 @@ textarea.cell-note {
   #page-desc { font-size: 12.5px; line-height: 1.75; }
   .page-actions { padding-top: 0; }
   .page-actions .btn { width: 100%; }
+  .multi-add-actions { width: 100%; flex-direction: column; align-items: stretch; }
+  .sub-table-head { padding: 10px 11px; }
+  .sub-table-tools { width: 100%; }
+  .sub-table-tools .btn { flex: 1; justify-content: center; }
+  .sub-table-scroll { max-height: 62vh; min-height: 180px; }
+  .sub-table-foot { padding: 8px 10px; }
 
-  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-bottom: 14px; }
+  .summary-grid,
+  .summary-grid.is-multi { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-bottom: 14px; }
+  .summary-grid.is-multi .stat-value { font-size: 17.5px; }
   .stat-card { min-height: 82px; padding: 11px 12px; gap: 9px; border-radius: 15px; }
   .stat-icon { width: 36px; height: 36px; border-radius: 11px; }
   .stat-icon .icon { width: 18px; height: 18px; }
@@ -1722,6 +1811,16 @@ textarea.cell-note {
   .print-table td.print-idx, .print-table th.print-idx { width: 24px; padding-inline: 3px; color: #666; text-align: center; }
   .print-table td.print-note { white-space: pre-line; }
   .print-table tfoot td { border-top: 2px solid #b9ae97; background: #f3ecdc !important; color: #3d2e0e; font-weight: 700; }
+
+  .print-subtable { margin-top: 2px; }
+  .print-subhead {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin: 8px 0 6px; padding: 4px 9px; border-inline-start: 3px solid #b4862f;
+    background: #f6f0e2 !important; break-after: avoid; page-break-after: avoid;
+  }
+  .print-subtitle { margin: 0; color: #3d2e0e; font-size: 13pt; font-weight: 700; }
+  .print-subcount { color: #6b6457; font-size: 8pt; white-space: nowrap; }
+  .print-subsep { height: 0; margin: 12px 0 2px; border-top: 1px dashed #cfc7b6; }
 
   .print-empty { padding: 18px; border: 1px dashed #c9c0ae; border-radius: 7px; color: #777; font-size: 9.5pt; text-align: center; }
   .print-foot {

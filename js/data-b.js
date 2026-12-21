@@ -122,57 +122,91 @@
       id: 'merchants',
       name: 'دفتر التجار',
       icon: 'merchants',
-      tag: 'حسابات التجار والموردين',
-      desc: 'حسابات التجار والموردين: الأوزان، العيار، سعر الجرام، القيمة، المدفوع، والمتبقي.',
+      tag: 'حسابات التجار: شغل وكسر',
+      desc: 'جدولان في صفحة واحدة: «شغل» على اليمين و«كسر» على اليسار — الأوزان، العيار، سعر الجرام، القيمة، المدفوع، والمتبقي.',
       accent: '#975782', accentSoft: '#f5e8f1', accentInk: '#6e3a5e',
-      columns: [
-        { id: 'm_date', name: 'التاريخ', type: 'date' },
-        { id: 'm_name', name: 'اسم التاجر', type: 'text' },
-        { id: 'm_phone', name: 'الهاتف', type: 'text' },
-        { id: 'm_item', name: 'الصنف', type: 'text' },
-        { id: 'm_weight', name: 'وزن الذهب', type: 'number', unit: 'جم', total: true },
-        { id: 'm_k', name: 'العيار', type: 'select', options: KARATS.slice() },
-        { id: 'm_price', name: 'سعر الجرام', type: 'currency', unit: 'ج.م', total: false },
-        { id: 'm_value', name: 'القيمة', type: 'currency', unit: 'ج.م', total: true },
-        { id: 'm_paid', name: 'المدفوع', type: 'currency', unit: 'ج.م', total: true },
-        { id: 'm_notes', name: 'ملاحظات', type: 'note' }
-      ],
-      net: { plus: 'm_value', minus: 'm_paid', label: 'المتبقي على التجار', unit: 'ج.م' },
-      rows: [
+      tables: [
         {
-          id: 'merchants_r1',
-          cells: {
-            m_date: ago(1), m_name: 'الحاج عبد الرحمن', m_phone: '01001234567', m_item: 'سبائك عيار 24',
-            m_weight: '100', m_k: 'عيار 24', m_price: '4850', m_value: '485000', m_paid: '400000', m_notes: 'الباقي خلال أسبوع'
-          }
+          id: 'work',
+          name: 'شغل',
+          icon: 'tzjiya',
+          columns: [
+            { id: 'm_date', name: 'التاريخ', type: 'date' },
+            { id: 'm_name', name: 'اسم التاجر', type: 'text' },
+            { id: 'm_phone', name: 'الهاتف', type: 'text' },
+            { id: 'm_item', name: 'الصنف', type: 'text' },
+            { id: 'm_weight', name: 'وزن الذهب', type: 'number', unit: 'جم', total: true },
+            { id: 'm_k', name: 'العيار', type: 'select', options: KARATS.slice() },
+            { id: 'm_price', name: 'سعر الجرام', type: 'currency', unit: 'ج.م', total: false },
+            { id: 'm_value', name: 'القيمة', type: 'currency', unit: 'ج.م', total: true },
+            { id: 'm_paid', name: 'المدفوع', type: 'currency', unit: 'ج.م', total: true },
+            { id: 'm_notes', name: 'ملاحظات', type: 'note' }
+          ],
+          net: { plus: 'm_value', minus: 'm_paid', label: 'المتبقي على التجار', unit: 'ج.م' },
+          rows: [
+            {
+              id: 'merchants_r1',
+              cells: {
+                m_date: ago(1), m_name: 'الحاج عبد الرحمن', m_phone: '01001234567', m_item: 'سبائك عيار 24',
+                m_weight: '100', m_k: 'عيار 24', m_price: '4850', m_value: '485000', m_paid: '400000', m_notes: 'الباقي خلال أسبوع'
+              }
+            },
+            {
+              id: 'merchants_r3',
+              cells: {
+                m_date: ago(3), m_name: 'تاجر الجملة - الحسين', m_phone: '01233445566', m_item: 'ذهب جديد عيار 18',
+                m_weight: '30', m_k: 'عيار 18', m_price: '4520', m_value: '135600', m_paid: '100000', m_notes: 'متبقي 35,600 ج.م'
+              }
+            },
+            {
+              id: 'merchants_r4',
+              cells: {
+                m_date: ago(5), m_name: 'ورشة الأمانة', m_phone: '01555667788', m_item: 'تشغيل سبك عيار 21',
+                m_weight: '60', m_k: 'عيار 21', m_price: '4800', m_value: '288000', m_paid: '250000', m_notes: 'توريد 50 جم'
+              }
+            },
+            {
+              id: 'merchants_r5',
+              cells: {
+                m_date: ago(7), m_name: 'معرض الياقوت', m_phone: '01099887766', m_item: 'مشغولات عيار 21',
+                m_weight: '22.75', m_k: 'عيار 21', m_price: '5050', m_value: '114887.5', m_paid: '114887.5', m_notes: 'فاتورة 118'
+              }
+            }
+          ]
         },
         {
-          id: 'merchants_r2',
-          cells: {
-            m_date: ago(2), m_name: 'مؤسسة النور للذهب', m_phone: '01122334455', m_item: 'كسر ذهب عيار 21',
-            m_weight: '45.5', m_k: 'عيار 21', m_price: '4780', m_value: '217490', m_paid: '217490', m_notes: 'تم السداد بالكامل'
-          }
-        },
-        {
-          id: 'merchants_r3',
-          cells: {
-            m_date: ago(3), m_name: 'تاجر الجملة - الحسين', m_phone: '01233445566', m_item: 'ذهب جديد عيار 18',
-            m_weight: '30', m_k: 'عيار 18', m_price: '4520', m_value: '135600', m_paid: '100000', m_notes: 'متبقي 35,600 ج.م'
-          }
-        },
-        {
-          id: 'merchants_r4',
-          cells: {
-            m_date: ago(5), m_name: 'ورشة الأمانة', m_phone: '01555667788', m_item: 'تشغيل سبك عيار 21',
-            m_weight: '60', m_k: 'عيار 21', m_price: '4800', m_value: '288000', m_paid: '250000', m_notes: 'توريد 50 جم'
-          }
-        },
-        {
-          id: 'merchants_r5',
-          cells: {
-            m_date: ago(7), m_name: 'معرض الياقوت', m_phone: '01099887766', m_item: 'مشغولات عيار 21',
-            m_weight: '22.75', m_k: 'عيار 21', m_price: '5050', m_value: '114887.5', m_paid: '114887.5', m_notes: 'فاتورة 118'
-          }
+          id: 'scrap',
+          name: 'كسر',
+          icon: 'scale',
+          columns: [
+            { id: 'k_date', name: 'التاريخ', type: 'date' },
+            { id: 'k_name', name: 'اسم التاجر', type: 'text' },
+            { id: 'k_phone', name: 'الهاتف', type: 'text' },
+            { id: 'k_item', name: 'الصنف', type: 'text' },
+            { id: 'k_weight', name: 'وزن الكسر', type: 'number', unit: 'جم', total: true },
+            { id: 'k_k', name: 'العيار', type: 'select', options: KARATS.slice() },
+            { id: 'k_price', name: 'سعر الجرام', type: 'currency', unit: 'ج.م', total: false },
+            { id: 'k_value', name: 'القيمة', type: 'currency', unit: 'ج.م', total: true },
+            { id: 'k_paid', name: 'المدفوع', type: 'currency', unit: 'ج.م', total: true },
+            { id: 'k_notes', name: 'ملاحظات', type: 'note' }
+          ],
+          net: { plus: 'k_value', minus: 'k_paid', label: 'المتبقي على التجار', unit: 'ج.م' },
+          rows: [
+            {
+              id: 'merchants_r2',
+              cells: {
+                k_date: ago(2), k_name: 'مؤسسة النور للذهب', k_phone: '01122334455', k_item: 'كسر ذهب عيار 21',
+                k_weight: '45.5', k_k: 'عيار 21', k_price: '4780', k_value: '217490', k_paid: '217490', k_notes: 'تم السداد بالكامل'
+              }
+            },
+            {
+              id: 'merchants_r6',
+              cells: {
+                k_date: ago(4), k_name: 'تاجر الكسر - العتبة', k_phone: '01066554433', k_item: 'كسر مشغولات عيار 18',
+                k_weight: '18.4', k_k: 'عيار 18', k_price: '4500', k_value: '82800', k_paid: '60000', k_notes: 'متبقي 22,800 ج.م'
+              }
+            }
+          ]
         }
       ]
     }

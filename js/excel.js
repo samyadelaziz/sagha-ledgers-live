@@ -141,9 +141,9 @@
     return Array.from(String(value == null ? '' : value)).length;
   }
 
-  function sheetFromLedger(ledger, usedNames) {
-    const name = safeSheetName(ledger.name, usedNames || new Set());
-    const cols = ledger.columns.map(function (col) {
+  function sheetFromTable(title, table, usedNames) {
+    const name = safeSheetName(title, usedNames || new Set());
+    const cols = table.columns.map(function (col) {
       return {
         label: col.name + (col.unit ? ' (' + col.unit + ')' : ''),
         type: col.type,
@@ -154,8 +154,8 @@
       };
     });
 
-    const rows = ledger.rows.map(function (row) {
-      return ledger.columns.map(function (col, cIdx) {
+    const rows = table.rows.map(function (row) {
+      return table.columns.map(function (col, cIdx) {
         const raw = row.cells[col.id] == null ? '' : String(row.cells[col.id]);
         if (!raw.trim()) return null;
         if (S.isNumericType(col.type)) {
@@ -188,6 +188,21 @@
     });
 
     return { name: name, cols: cols, rows: rows };
+  }
+
+  function sheetFromLedger(ledger, usedNames) {
+    return sheetFromTable(ledger.name, ledger, usedNames);
+  }
+
+  /* Multi-table ledgers (دفتر التجار) export as one sheet per table:
+     "دفتر التجار - شغل" and "دفتر التجار - كسر". */
+  function sheetsFromLedger(ledger, usedNames) {
+    if (S.isMultiLedger(ledger)) {
+      return ledger.tables.map(function (table) {
+        return sheetFromTable(ledger.name + ' - ' + table.name, table, usedNames);
+      });
+    }
+    return [sheetFromLedger(ledger, usedNames)];
   }
 
   function buildSheetXml(sheet, selected) {
@@ -388,10 +403,10 @@
     if (!S.requirePerm('export')) return;
     const ledger = S.currentLedger();
     if (!ledger) return;
-    const bytes = buildXlsx([sheetFromLedger(ledger)]);
+    const bytes = buildXlsx(sheetsFromLedger(ledger));
     const filename = S.sanitizeFilename(ledger.name) + '-' + S.daysAgo(0) + '.xlsx';
     S.downloadFile(filename, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME);
-    S.toast('تم تجهيز ملف Excel لـ ' + ledger.name + ' (' + ledger.rows.length + ' قيد)', 'success');
+    S.toast('تم تجهيز ملف Excel لـ ' + ledger.name + ' (' + S.ledgerRowCount(ledger) + ' قيد)', 'success');
   };
 
   S.exportExcelAll = function () {
@@ -402,8 +417,8 @@
     S.LEDGER_DEFS.forEach(function (def) {
       const ledger = S.state.ledgers[def.id];
       if (!ledger) return;
-      totalRows += ledger.rows.length;
-      sheets.push(sheetFromLedger(ledger, usedNames));
+      totalRows += S.ledgerRowCount(ledger);
+      sheetsFromLedger(ledger, usedNames).forEach(function (sheet) { sheets.push(sheet); });
     });
     if (!sheets.length) return;
     const bytes = buildXlsx(sheets);

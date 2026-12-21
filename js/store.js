@@ -118,6 +118,25 @@
     return { users: users };
   }
 
+  function netOf(defTable) {
+    return defTable.net
+      ? { plus: defTable.net.plus, minus: defTable.net.minus, label: defTable.net.label, unit: defTable.net.unit }
+      : null;
+  }
+
+  /* Normalizes one table (either a standalone ledger or one sub-table of a
+     multi-table ledger). Missing input falls back to the default columns;
+     rows stay empty unless default sample rows are explicitly requested. */
+  function normalizeTable(input, defTable, useSampleRows) {
+    if (useSampleRows && !input) input = defTable;
+    const columns = normalizeColumns(input && input.columns, defTable.columns);
+    const rows = normalizeRows(input && input.rows, columns);
+    return {
+      id: defTable.id, name: defTable.name, icon: defTable.icon || '',
+      columns, rows, net: netOf(defTable)
+    };
+  }
+
   S.normalizeState = function (raw) {
     if (!raw || typeof raw !== 'object' || !raw.ledgers || typeof raw.ledgers !== 'object') return null;
 
@@ -126,10 +145,56 @@
 
     S.LEDGER_DEFS.forEach((def) => {
       const input = raw.ledgers[def.id];
+
+      /* Multi-table ledger (دفتر التجار → شغل / كسر) */
+      if (Array.isArray(def.tables)) {
+        let tables = null;
+        if (input && typeof input === 'object' && Array.isArray(input.tables)) {
+          tables = def.tables.map(function (defTable) {
+            const found = input.tables.find(function (t) {
+              return t && typeof t === 'object' && t.id === defTable.id;
+            }) || null;
+            return normalizeTable(found, defTable, false);
+          });
+        } else if (input && typeof input === 'object' && Array.isArray(input.columns) && Array.isArray(input.rows)) {
+          /* Legacy flat merchants backup: keep its columns/rows in the first
+             table (شغل). If it is the untouched old sample (exactly the five
+             original sample rows), seed كسر with its sample data; otherwise
+             start كسر with default columns + no rows. */
+          const legacySampleIds = ['merchants_r1', 'merchants_r2', 'merchants_r3', 'merchants_r4', 'merchants_r5'];
+          const legacyIds = input.rows.map(function (r) { return r && r.id; });
+          const isLegacySample = legacyIds.length === legacySampleIds.length &&
+            legacySampleIds.every(function (id) { return legacyIds.indexOf(id) >= 0; });
+          tables = def.tables.map(function (defTable, idx) {
+            if (idx === 0) {
+              /* In the old untouched sample, row r2 was the scrap record;
+                 it now lives in the كسر table instead. */
+              const workRows = isLegacySample
+                ? input.rows.filter(function (r) { return r.id !== 'merchants_r2'; })
+                : input.rows;
+              return normalizeTable({ columns: input.columns, rows: workRows }, defTable, false);
+            }
+            return normalizeTable(null, defTable, isLegacySample);
+          });
+        }
+
+        if (tables) {
+          ledgers[def.id] = {
+            id: def.id, name: def.name, icon: def.icon, tag: def.tag, desc: def.desc,
+            accent: def.accent, accentSoft: def.accentSoft, accentInk: def.accentInk,
+            tables
+          };
+          validCount += 1;
+        } else {
+          ledgers[def.id] = S.deepClone(def);
+        }
+        return;
+      }
+
       if (input && typeof input === 'object' && Array.isArray(input.columns) && Array.isArray(input.rows)) {
         const columns = normalizeColumns(input.columns, def.columns);
         const rows = normalizeRows(input.rows, columns);
-        const net = def.net ? { plus: def.net.plus, minus: def.net.minus, label: def.net.label, unit: def.net.unit } : null;
+        const net = netOf(def);
         ledgers[def.id] = {
           id: def.id, name: def.name, icon: def.icon, tag: def.tag, desc: def.desc,
           accent: def.accent, accentSoft: def.accentSoft, accentInk: def.accentInk,

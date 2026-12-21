@@ -26,17 +26,27 @@
     if (!S.requirePerm('export')) return;
     const ledger = S.currentLedger();
     if (!ledger) return;
-    const rows = S.getVisibleRows();
-    const columns = ledger.columns;
-    const lines = [columns.map(function (c) { return csvCell(c.name); }).join(',')];
-    rows.forEach(function (row) {
-      lines.push(columns.map(function (c) { return csvCell(row.cells[c.id] == null ? '' : row.cells[c.id]); }).join(','));
+    const multi = S.isMultiLedger(ledger);
+    const lines = [];
+    let shown = 0;
+    S.tablesOf(ledger).forEach(function (table, index) {
+      if (multi) {
+        if (index > 0) lines.push('');
+        lines.push(csvCell(table.name));
+      }
+      const rows = S.getVisibleRows(table);
+      shown += rows.length;
+      const columns = table.columns;
+      lines.push(columns.map(function (c) { return csvCell(c.name); }).join(','));
+      rows.forEach(function (row) {
+        lines.push(columns.map(function (c) { return csvCell(row.cells[c.id] == null ? '' : row.cells[c.id]); }).join(','));
+      });
     });
     const csv = '\uFEFF' + lines.join('\r\n');
     const suffix = S.view.query.trim() ? '-نتائج-البحث' : (S.view.sortKey ? '-مرتب' : '');
     const filename = S.sanitizeFilename(ledger.name) + suffix + '-' + S.daysAgo(0) + '.csv';
     downloadFile(filename, csv, 'text/csv;charset=utf-8');
-    S.toast('تم تجهيز ملف CSV (' + rows.length + ' صف)', 'success');
+    S.toast('تم تجهيز ملف CSV (' + shown + ' صف)', 'success');
   };
 
   S.exportBackup = function () {
@@ -86,7 +96,7 @@
       return;
     }
     let totalRows = 0;
-    Object.values(normalized.ledgers).forEach(function (ledger) { totalRows += ledger.rows.length; });
+    Object.values(normalized.ledgers).forEach(function (ledger) { totalRows += S.ledgerRowCount(ledger); });
 
     S.openConfirm({
       title: 'استيراد نسخة احتياطية',

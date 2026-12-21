@@ -104,7 +104,7 @@
 
   /* ---------- Shared runtime state ---------- */
   S.state = null;
-  S.view = { query: '', sortKey: null, sortDir: 'asc' };
+  S.view = { query: '', sortKey: null, sortDir: 'asc', tableId: null };
   S.els = {};
   S.flashRowId = null;
   S.popoverState = null;
@@ -119,27 +119,72 @@
     return S.state.ledgers[S.state.activeLedgerId] || S.state.ledgers.daily || Object.values(S.state.ledgers)[0];
   };
 
+  /* ---------- Multi-table ledgers (e.g. دفتر التجار: شغل / كسر) ---------- */
+  S.isMultiLedger = function (ledger) {
+    return !!(ledger && Array.isArray(ledger.tables) && ledger.tables.length > 0);
+  };
+
+  /* Returns the editable "table" objects of a ledger: the ledger itself for
+     single-table ledgers, or its `tables` array for multi-table ledgers.
+     Every table has { id, name, columns, rows, net }. */
+  S.tablesOf = function (ledger) {
+    if (!ledger) return [];
+    return S.isMultiLedger(ledger) ? ledger.tables : [ledger];
+  };
+
+  S.ledgerRowCount = function (ledger) {
+    return S.tablesOf(ledger).reduce(function (sum, table) { return sum + table.rows.length; }, 0);
+  };
+
+  /* Resolves a table of the CURRENT ledger (by id, or the active/first table). */
+  S.getTable = function (tableId) {
+    const ledger = S.currentLedger();
+    if (!ledger) return null;
+    if (!S.isMultiLedger(ledger)) return ledger;
+    if (tableId) {
+      const byId = ledger.tables.find(function (t) { return t.id === tableId; });
+      if (byId) return byId;
+    }
+    if (S.view.tableId) {
+      const active = ledger.tables.find(function (t) { return t.id === S.view.tableId; });
+      if (active) return active;
+    }
+    return ledger.tables[0];
+  };
+
+  /* Resolves a table inside any ledger (used by undo actions). */
+  S.findTable = function (ledgerId, tableId) {
+    const ledger = S.state && S.state.ledgers ? S.state.ledgers[ledgerId] : null;
+    if (!ledger) return null;
+    if (!S.isMultiLedger(ledger)) return ledger;
+    return ledger.tables.find(function (t) { return t.id === tableId; }) || null;
+  };
+
   S.resetView = function () {
     S.view.query = '';
     S.view.sortKey = null;
     S.view.sortDir = 'asc';
+    S.view.tableId = null;
   };
 
   /* ---------- Derived data: filtering, sorting, totals ---------- */
-  S.getVisibleRows = function () {
+  S.getVisibleRows = function (table) {
     const ledger = S.currentLedger();
     if (!ledger) return [];
+    if (typeof table === 'string') table = S.getTable(table);
+    if (!table) table = S.getTable();
+    if (!table) return [];
     const q = S.view.query.trim().toLowerCase();
-    let rows = ledger.rows.slice();
+    let rows = table.rows.slice();
 
     if (q) {
       rows = rows.filter((row) =>
-        ledger.columns.some((col) => String(row.cells[col.id] == null ? '' : row.cells[col.id]).toLowerCase().includes(q))
+        table.columns.some((col) => String(row.cells[col.id] == null ? '' : row.cells[col.id]).toLowerCase().includes(q))
       );
     }
 
     if (S.view.sortKey) {
-      const col = ledger.columns.find((c) => c.id === S.view.sortKey);
+      const col = table.columns.find((c) => c.id === S.view.sortKey);
       if (col) {
         const dir = S.view.sortDir === 'desc' ? -1 : 1;
         const valueOf = (row) => {
@@ -194,7 +239,7 @@
 
   S.getTotalRows = function () {
     if (!S.state) return 0;
-    return Object.values(S.state.ledgers).reduce((sum, ledger) => sum + ledger.rows.length, 0);
+    return Object.values(S.state.ledgers).reduce((sum, ledger) => sum + S.ledgerRowCount(ledger), 0);
   };
 
   S.maybeMarkSampleDone = function () {

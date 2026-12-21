@@ -16,6 +16,34 @@
     S.$$('textarea.cell-note', root || document).forEach(function (el) { S.autoGrow(el); });
   };
 
+  /* ---------- DOM lookups for the active table ---------- */
+  S.tableBodyFor = function (tableId) {
+    const ledger = S.currentLedger();
+    if (ledger && S.isMultiLedger(ledger)) {
+      const card = S.els.multiTables && S.els.multiTables.querySelector('[data-sub-table="' + tableId + '"]');
+      return card ? card.querySelector('[data-table-body]') : null;
+    }
+    return S.els.tableBody;
+  };
+
+  S.tableHeadFor = function (tableId) {
+    const ledger = S.currentLedger();
+    if (ledger && S.isMultiLedger(ledger)) {
+      const card = S.els.multiTables && S.els.multiTables.querySelector('[data-sub-table="' + tableId + '"]');
+      return card ? card.querySelector('[data-table-head]') : null;
+    }
+    return S.els.tableHead;
+  };
+
+  S.tableScrollFor = function (tableId) {
+    const ledger = S.currentLedger();
+    if (ledger && S.isMultiLedger(ledger)) {
+      const card = S.els.multiTables && S.els.multiTables.querySelector('[data-sub-table="' + tableId + '"]');
+      return card ? card.querySelector('[data-table-scroll]') : null;
+    }
+    return S.els.tableScroll;
+  };
+
   function renderStaticCell(col, raw) {
     const text = raw == null ? '' : String(raw);
     if (text.trim() === '') return '<span class="cell-empty" aria-hidden="true">—</span>';
@@ -65,46 +93,36 @@
     }
   };
 
-  function renderEmptyState(colSpan, canEdit) {
+  function renderEmptyState(colSpan, canEdit, table, showName) {
     const q = S.view.query.trim();
+    const tableIdAttr = ' data-table-id="' + esc(table.id) + '"';
     if (q) {
       return '<tr class="empty-row"><td colspan="' + colSpan + '"><div class="empty-state">' +
         '<div class="empty-icon"><svg class="icon"><use href="#i-search"/></svg></div>' +
         '<h3>لا توجد نتائج مطابقة</h3>' +
-        '<p>لم نعثر على قيود تطابق «' + esc(q) + '». جرّب كلمة أخرى أو امسح البحث لعرض كل القيود.</p>' +
+        '<p>لم نعثر على قيود تطابق «' + esc(q) + '»' + (showName ? ' في «' + esc(table.name) + '»' : '') + '. جرّب كلمة أخرى أو امسح البحث لعرض كل القيود.</p>' +
         '<button type="button" class="btn btn-ghost" data-action="clear-search"><svg class="icon"><use href="#i-x"/></svg><span>مسح البحث</span></button>' +
         '</div></td></tr>';
     }
     if (!canEdit) {
       return '<tr class="empty-row"><td colspan="' + colSpan + '"><div class="empty-state">' +
         '<div class="empty-icon"><svg class="icon"><use href="#i-layers"/></svg></div>' +
-        '<h3>لا توجد قيود في هذا الدفتر</h3>' +
+        '<h3>' + (showName ? 'لا توجد قيود في «' + esc(table.name) + '»' : 'لا توجد قيود في هذا الدفتر') + '</h3>' +
         '<p>لم تُسجَّل أي قيود هنا بعد. ستظهر القيود تلقائيًا بمجرد إضافتها من مستخدم لديه صلاحية التعديل.</p>' +
         '</div></td></tr>';
     }
     return '<tr class="empty-row"><td colspan="' + colSpan + '"><div class="empty-state">' +
       '<div class="empty-icon"><svg class="icon"><use href="#i-book-plus"/></svg></div>' +
-      '<h3>هذا الدفتر فارغ حتى الآن</h3>' +
+      '<h3>' + (showName ? 'جدول «' + esc(table.name) + '» فارغ حتى الآن' : 'هذا الدفتر فارغ حتى الآن') + '</h3>' +
       '<p>ابدأ بإضافة أول قيد، ثم عدّل الخانات مباشرة. يمكنك أيضًا إضافة أعمدة جديدة تناسب طريقة عملك.</p>' +
-      '<button type="button" class="btn btn-primary" data-action="add-row-empty"><svg class="icon"><use href="#i-plus"/></svg><span>إضافة أول قيد</span></button>' +
+      '<button type="button" class="btn btn-primary" data-action="add-row-empty"' + tableIdAttr + '><svg class="icon"><use href="#i-plus"/></svg><span>إضافة أول قيد</span></button>' +
       '</div></td></tr>';
   }
 
-  S.renderTable = function (options) {
-    options = options || {};
-    const ledger = S.currentLedger();
-    if (!ledger) return;
-    const columns = ledger.columns;
-    const canEdit = S.hasPerm('editRows');
-    const canCols = S.hasPerm('manageColumns');
-    const scroll = S.els.tableScroll;
-    const prevTop = scroll.scrollTop;
-    const prevLeft = scroll.scrollLeft;
-    const flashId = S.flashRowId;
-    S.flashRowId = null;
-    S.els.table.classList.toggle('is-readonly', !canEdit);
-
-    /* Header */
+  /* ---------- Header & body builders (shared by single and multi tables) ---------- */
+  function buildHead(table, canCols, canEdit) {
+    const columns = table.columns;
+    const tid = esc(table.id);
     let head = '<tr><th class="col-index" scope="col"><div class="th-inner" title="رقم القيد">#</div></th>';
     columns.forEach(function (col) {
       const sorted = S.view.sortKey === col.id;
@@ -112,13 +130,13 @@
       const sortTitle = 'ترتيب حسب ' + col.name + (sorted ? (S.view.sortDir === 'asc' ? ' — تصاعدي' : ' — تنازلي') : '');
       head += '<th scope="col" data-col-id="' + col.id + '" data-type="' + col.type + '"' + (sorted ? ' class="is-sorted"' : '') + '>' +
         '<div class="th-inner">' +
-          '<button type="button" class="th-sort" data-action="sort" data-col-id="' + col.id + '" title="' + S.escapeAttr(sortTitle) + '" aria-label="' + S.escapeAttr(sortTitle) + '">' +
+          '<button type="button" class="th-sort" data-action="sort" data-col-id="' + col.id + '" data-table-id="' + tid + '" title="' + S.escapeAttr(sortTitle) + '" aria-label="' + S.escapeAttr(sortTitle) + '">' +
             '<span class="th-name">' + esc(col.name) + '</span>' +
             (col.unit ? '<span class="th-unit">' + esc(col.unit) + '</span>' : '') +
             '<svg class="icon"><use href="#' + sortIcon + '"/></svg>' +
           '</button>' +
           (canCols
-            ? '<button type="button" class="th-menu-btn" data-action="col-menu" data-col-id="' + col.id + '" aria-label="خيارات العمود ' + S.escapeAttr(col.name) + '" title="خيارات العمود" aria-haspopup="menu">' +
+            ? '<button type="button" class="th-menu-btn" data-action="col-menu" data-col-id="' + col.id + '" data-table-id="' + tid + '" aria-label="خيارات العمود ' + S.escapeAttr(col.name) + '" title="خيارات العمود" aria-haspopup="menu">' +
                 '<svg class="icon"><use href="#i-more-v"/></svg>' +
               '</button>'
             : '') +
@@ -129,12 +147,166 @@
       head += '<th class="col-actions" scope="col"><div class="th-inner" title="إجراءات القيد"><svg class="icon"><use href="#i-more"/></svg></div></th>';
     }
     head += '</tr>';
-    S.els.tableHead.innerHTML = head;
+    return head;
+  }
 
-    /* Rows + filter info */
-    const rows = S.getVisibleRows();
+  function buildBody(table, canEdit, flashId, showName) {
+    const columns = table.columns;
+    const rows = S.getVisibleRows(table);
+    const colSpan = columns.length + 1 + (canEdit ? 1 : 0);
+    if (!rows.length) {
+      return renderEmptyState(colSpan, canEdit, table, showName);
+    }
+    const tid = esc(table.id);
+    let body = '';
+    rows.forEach(function (row, index) {
+      body += '<tr data-row-id="' + row.id + '"' + (row.id === flashId ? ' class="is-new"' : '') + '>';
+      body += '<td class="col-index"><span class="row-num">' + (index + 1) + '</span></td>';
+      columns.forEach(function (col) {
+        body += '<td data-col-id="' + col.id + '" data-type="' + col.type + '">' + S.renderCell(row, col, index, !canEdit) + '</td>';
+      });
+      if (canEdit) {
+        body += '<td class="col-actions"><div class="row-actions">' +
+          '<button type="button" class="row-btn row-copy" data-action="duplicate-row" data-table-id="' + tid + '" aria-label="نسخ القيد ' + (index + 1) + '" title="نسخ القيد"><svg class="icon"><use href="#i-copy"/></svg></button>' +
+          '<button type="button" class="row-btn row-delete" data-action="delete-row" data-table-id="' + tid + '" aria-label="حذف القيد ' + (index + 1) + '" title="حذف القيد"><svg class="icon"><use href="#i-trash"/></svg></button>' +
+          '</div></td>';
+      }
+      body += '</tr>';
+    });
+    return body;
+  }
+
+  function countPhrase(n) {
+    if (n === 0) return 'لا قيود';
+    if (n === 1) return 'قيد واحد';
+    if (n === 2) return 'قيدان';
+    if (n >= 3 && n <= 10) return n + ' قيود';
+    return n + ' قيدًا';
+  }
+
+  /* ---------- Sub-table card for multi-table ledgers (شغل / كسر) ---------- */
+  function renderSubTableCard(table, canEdit, canCols, flashId) {
+    const tid = esc(table.id);
+    const tname = esc(table.name);
+    const bodyHtml = buildBody(table, canEdit, flashId, true);
+
+    let html = '<section class="table-card sub-table-card" data-sub-table="' + tid + '" data-table-name="' + S.escapeAttr(table.name) + '" aria-label="جدول ' + S.escapeAttr(table.name) + '">';
+    html += '<div class="sub-table-head">' +
+      '<div class="sub-table-title">' +
+        '<span class="sub-table-icon" aria-hidden="true"><svg class="icon"><use href="#i-' + esc(table.icon || 'layers') + '"/></svg></span>' +
+        '<div class="sub-table-copy">' +
+          '<h2 class="sub-table-name">' + tname + '</h2>' +
+          '<p class="sub-table-meta">' + countPhrase(table.rows.length) + '</p>' +
+        '</div>' +
+      '</div>' +
+      '<div class="sub-table-tools">' +
+        (canEdit ? '<button type="button" class="btn btn-primary btn-sm" data-action="add-row-table" data-table-id="' + tid + '"><svg class="icon"><use href="#i-plus"/></svg><span>إضافة قيد</span></button>' : '') +
+        (canCols ? '<button type="button" class="btn btn-soft btn-sm" data-action="add-col-table" data-table-id="' + tid + '"><svg class="icon"><use href="#i-columns"/></svg><span>إضافة عمود</span></button>' : '') +
+      '</div>' +
+    '</div>';
+
+    html += '<div class="table-scroll sub-table-scroll" data-table-scroll>' +
+      '<table class="ledger-table' + (canEdit ? '' : ' is-readonly') + '" data-table-grid>' +
+        '<thead data-table-head>' + buildHead(table, canCols, canEdit) + '</thead>' +
+        '<tbody data-table-body>' + bodyHtml + '</tbody>' +
+      '</table>' +
+    '</div>';
+
+    html += '<div class="table-foot sub-table-foot">' +
+      (canEdit
+        ? '<button type="button" class="add-row-inline" data-action="add-row-table" data-table-id="' + tid + '">' +
+            '<span class="add-row-plus"><svg class="icon"><use href="#i-plus"/></svg></span>' +
+            '<span>إضافة قيد في ' + tname + '</span>' +
+          '</button>' +
+          '<span class="foot-hint">اضغط <kbd>Enter</kbd> للانتقال للصف التالي</span>'
+        : '<span class="foot-hint">وضع العرض فقط — التعديل يتطلب صلاحية «تعديل القيود»</span>') +
+    '</div>';
+
+    html += '</section>';
+    return html;
+  }
+
+  S.renderTable = function (options) {
+    options = options || {};
+    const ledger = S.currentLedger();
+    if (!ledger) return;
+    const canEdit = S.hasPerm('editRows');
+    const canCols = S.hasPerm('manageColumns');
+    const flashId = S.flashRowId;
+    S.flashRowId = null;
+    const multi = S.isMultiLedger(ledger);
+
+    if (S.els.ledgerCard) S.els.ledgerCard.classList.toggle('is-toolbar-only', multi);
+    if (S.els.tableScroll) S.els.tableScroll.hidden = multi;
+    if (S.els.singleFoot) S.els.singleFoot.hidden = multi;
+    if (S.els.multiTables) S.els.multiTables.hidden = !multi;
+
+    if (multi) {
+      /* Remember each sub-table's scroll position across re-renders */
+      const prev = {};
+      if (S.els.multiTables) {
+        S.$$('[data-sub-table]', S.els.multiTables).forEach(function (card) {
+          const sc = card.querySelector('[data-table-scroll]');
+          if (sc) prev[card.dataset.subTable] = { top: sc.scrollTop, left: sc.scrollLeft };
+        });
+      }
+      /* Single table DOM is emptied so stale rows can never be picked up */
+      S.els.tableHead.innerHTML = '';
+      S.els.tableBody.innerHTML = '';
+      S.els.table.classList.remove('is-readonly');
+
+      S.els.multiTables.innerHTML = ledger.tables.map(function (table) {
+        return renderSubTableCard(table, canEdit, canCols, flashId);
+      }).join('');
+
+      const q = S.view.query.trim();
+      S.els.searchClear.hidden = !q;
+      if (q) {
+        let shown = 0;
+        let total = 0;
+        ledger.tables.forEach(function (table) {
+          shown += S.getVisibleRows(table).length;
+          total += table.rows.length;
+        });
+        S.els.filterInfo.hidden = false;
+        S.els.filterInfo.textContent = 'عرض ' + shown + ' من ' + total + ' ' + (total === 1 ? 'قيد' : 'قيود');
+      } else {
+        S.els.filterInfo.hidden = true;
+        S.els.filterInfo.textContent = '';
+      }
+
+      S.$$('[data-sub-table]', S.els.multiTables).forEach(function (card) {
+        const sc = card.querySelector('[data-table-scroll]');
+        if (!sc) return;
+        if (options.resetScroll) {
+          sc.scrollTop = 0;
+          sc.scrollLeft = 0;
+        } else {
+          const saved = prev[card.dataset.subTable];
+          if (saved) {
+            sc.scrollTop = saved.top;
+            sc.scrollLeft = saved.left;
+          }
+        }
+      });
+      S.autoGrowAll(S.els.multiTables);
+      return;
+    }
+
+    /* ---------- Single-table ledger ---------- */
+    if (S.els.multiTables) S.els.multiTables.innerHTML = '';
+    const table = ledger;
+    const scroll = S.els.tableScroll;
+    const prevTop = scroll.scrollTop;
+    const prevLeft = scroll.scrollLeft;
+    S.els.table.classList.toggle('is-readonly', !canEdit);
+
+    S.els.tableHead.innerHTML = buildHead(table, canCols, canEdit);
+    S.els.tableBody.innerHTML = buildBody(table, canEdit, flashId, false);
+
+    const rows = S.getVisibleRows(table);
     const q = S.view.query.trim();
-    const total = ledger.rows.length;
+    const total = table.rows.length;
     S.els.searchClear.hidden = !q;
     if (q) {
       S.els.filterInfo.hidden = false;
@@ -142,28 +314,6 @@
     } else {
       S.els.filterInfo.hidden = true;
       S.els.filterInfo.textContent = '';
-    }
-
-    const colSpan = columns.length + 1 + (canEdit ? 1 : 0);
-    if (!rows.length) {
-      S.els.tableBody.innerHTML = renderEmptyState(colSpan, canEdit);
-    } else {
-      let body = '';
-      rows.forEach(function (row, index) {
-        body += '<tr data-row-id="' + row.id + '"' + (row.id === flashId ? ' class="is-new"' : '') + '>';
-        body += '<td class="col-index"><span class="row-num">' + (index + 1) + '</span></td>';
-        columns.forEach(function (col) {
-          body += '<td data-col-id="' + col.id + '" data-type="' + col.type + '">' + S.renderCell(row, col, index, !canEdit) + '</td>';
-        });
-        if (canEdit) {
-          body += '<td class="col-actions"><div class="row-actions">' +
-            '<button type="button" class="row-btn row-copy" data-action="duplicate-row" aria-label="نسخ القيد ' + (index + 1) + '" title="نسخ القيد"><svg class="icon"><use href="#i-copy"/></svg></button>' +
-            '<button type="button" class="row-btn row-delete" data-action="delete-row" aria-label="حذف القيد ' + (index + 1) + '" title="حذف القيد"><svg class="icon"><use href="#i-trash"/></svg></button>' +
-            '</div></td>';
-        }
-        body += '</tr>';
-      });
-      S.els.tableBody.innerHTML = body;
     }
 
     if (options.resetScroll) {

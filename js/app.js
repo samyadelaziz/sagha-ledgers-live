@@ -22,10 +22,14 @@
     S.els.btnExport = $('#btn-export');
     S.els.btnPrint = $('#btn-print');
     S.els.btnLedgerMenu = $('#btn-ledger-menu');
+    S.els.ledgerCard = $('#ledger-card');
     S.els.tableScroll = $('#table-scroll');
     S.els.table = $('#ledger-table');
     S.els.tableHead = $('#table-head');
     S.els.tableBody = $('#table-body');
+    S.els.singleFoot = $('#single-foot');
+    S.els.multiTables = $('#multi-tables');
+    S.els.multiAddActions = $('#multi-add-actions');
     S.els.btnAddRow = $('#btn-add-row');
     S.els.btnAddRowBottom = $('#btn-add-row-bottom');
     S.els.saveStatus = $('#save-status');
@@ -67,7 +71,7 @@
       }
       if (S.hasPerm('clear')) {
         items.push({ separator: true });
-        items.push({ icon: 'eraser', label: 'تفريغ قيود هذا الدفتر', danger: true, disabled: ledger.rows.length === 0, onClick: S.clearLedgerRows });
+        items.push({ icon: 'eraser', label: 'تفريغ قيود هذا الدفتر', danger: true, disabled: S.ledgerRowCount(ledger) === 0, onClick: S.clearLedgerRows });
         items.push({ icon: 'rotate', label: 'استعادة النموذج التجريبي', onClick: S.restoreSampleLedger });
       }
       return items;
@@ -106,20 +110,57 @@
   }
 
   /* ---------- Column header menu ---------- */
-  function openColumnMenu(anchor, colId) {
+  function openColumnMenu(anchor, colId, tableId) {
     if (!S.requirePerm('manageColumns')) return;
     const ledger = S.currentLedger();
-    const index = ledger.columns.findIndex(function (c) { return c.id === colId; });
+    const table = S.getTable(tableId);
+    if (!table) return;
+    const index = table.columns.findIndex(function (c) { return c.id === colId; });
     if (index < 0) return;
+    const multi = S.isMultiLedger(ledger);
     S.openPopover(anchor, [
-      { header: ledger.columns[index].name },
-      { icon: 'edit', label: 'تعديل العمود', onClick: function () { S.openColumnModal({ mode: 'edit', colId: colId }); } },
-      { icon: 'plus', label: 'إضافة عمود بعده', onClick: function () { S.openColumnModal({ mode: 'add', insertAfter: colId }); } },
-      { icon: 'arrow-right', label: 'تقديم العمود', disabled: index === 0, onClick: function () { S.moveColumn(colId, -1); } },
-      { icon: 'arrow-left', label: 'تأخير العمود', disabled: index === ledger.columns.length - 1, onClick: function () { S.moveColumn(colId, 1); } },
+      { header: table.columns[index].name + (multi ? ' • ' + table.name : '') },
+      { icon: 'edit', label: 'تعديل العمود', onClick: function () { S.openColumnModal({ mode: 'edit', colId: colId, tableId: table.id }); } },
+      { icon: 'plus', label: 'إضافة عمود بعده', onClick: function () { S.openColumnModal({ mode: 'add', insertAfter: colId, tableId: table.id }); } },
+      { icon: 'arrow-right', label: 'تقديم العمود', disabled: index === 0, onClick: function () { S.moveColumn(table.id, colId, -1); } },
+      { icon: 'arrow-left', label: 'تأخير العمود', disabled: index === table.columns.length - 1, onClick: function () { S.moveColumn(table.id, colId, 1); } },
       { separator: true },
-      { icon: 'trash', label: 'حذف العمود', danger: true, onClick: function () { S.requestDeleteColumn(colId); } }
+      { icon: 'trash', label: 'حذف العمود', danger: true, onClick: function () { S.requestDeleteColumn(table.id, colId); } }
     ]);
+  }
+
+  /* Toolbar "add column": on multi-table ledgers, pick which table first. */
+  function openAddColumn() {
+    if (!S.requirePerm('manageColumns')) return;
+    const ledger = S.currentLedger();
+    if (!ledger) return;
+    if (S.isMultiLedger(ledger)) {
+      S.togglePopover(S.els.btnAddCol, function () {
+        const items = [{ header: 'إضافة عمود إلى' }];
+        ledger.tables.forEach(function (table) {
+          items.push({
+            icon: 'columns', label: 'جدول ' + table.name,
+            onClick: function () { S.openColumnModal({ mode: 'add', tableId: table.id }); }
+          });
+        });
+        return items;
+      });
+      return;
+    }
+    S.openColumnModal({ mode: 'add' });
+  }
+
+  /* ---------- Table scoping helpers (single & multi-table ledgers) ---------- */
+  function inTable(el) {
+    return !!(el.closest('#table-body') || el.closest('#table-head') || el.closest('#multi-tables'));
+  }
+
+  function tableFromEl(el) {
+    const ledger = S.currentLedger();
+    if (!ledger) return null;
+    if (!S.isMultiLedger(ledger)) return ledger;
+    const card = el.closest('[data-sub-table]');
+    return S.getTable(card ? card.dataset.subTable : null);
   }
 
   /* ---------- Inline editing ---------- */
@@ -128,10 +169,12 @@
     const td = el.closest('td[data-col-id]');
     if (!tr || !td) return null;
     const ledger = S.currentLedger();
-    const row = ledger.rows.find(function (r) { return r.id === tr.dataset.rowId; });
-    const col = ledger.columns.find(function (c) { return c.id === td.dataset.colId; });
+    const table = tableFromEl(el);
+    if (!table) return null;
+    const row = table.rows.find(function (r) { return r.id === tr.dataset.rowId; });
+    const col = table.columns.find(function (c) { return c.id === td.dataset.colId; });
     if (!row || !col) return null;
-    return { row: row, col: col, ledger: ledger };
+    return { row: row, col: col, table: table, ledger: ledger };
   }
 
   function invalidNumberNotice(el) {
@@ -145,7 +188,7 @@
 
   function handleCellEdit(e) {
     const el = e.target.closest && e.target.closest('[data-cell-input]');
-    if (!el || !S.els.tableBody.contains(el)) return;
+    if (!el || !inTable(el)) return;
     if (!S.hasPerm('editRows')) return;
     const ctx = cellContext(el);
     if (!ctx) return;
@@ -171,7 +214,7 @@
 
   function handleFocusOut(e) {
     const el = e.target.closest && e.target.closest('.cell-input.num');
-    if (!el || !S.els.tableBody.contains(el)) return;
+    if (!el || !inTable(el)) return;
     if (!S.hasPerm('editRows')) return;
     const ctx = cellContext(el);
     if (!ctx) return;
@@ -230,14 +273,15 @@
     const td = el.closest('td[data-col-id]');
     if (!tr || !td) return;
     e.preventDefault();
-    const rows = S.getVisibleRows();
+    const tbody = el.closest('tbody');
+    const rows = S.getVisibleRows(tableFromEl(el));
     const index = rows.findIndex(function (r) { return r.id === tr.dataset.rowId; });
     const next = rows[index + 1];
-    if (!next) {
+    if (!next || !tbody) {
       el.blur();
       return;
     }
-    const nextTr = S.els.tableBody.querySelector('tr[data-row-id="' + next.id + '"]');
+    const nextTr = tbody.querySelector('tr[data-row-id="' + next.id + '"]');
     const target = nextTr && nextTr.querySelector('td[data-col-id="' + td.dataset.colId + '"] [data-cell-input]');
     if (!target) {
       el.blur();
@@ -250,35 +294,36 @@
     target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
-  function handleTableClick(e) {
+  function handleMainClick(e) {
     const btn = e.target.closest('[data-action]');
-    if (!btn || !S.els.tableBody.contains(btn)) return;
+    if (!btn) return;
     const action = btn.dataset.action;
-    if (action === 'clear-search') {
+    const isTableAction = action === 'sort' || action === 'col-menu' || action === 'clear-search' ||
+      action === 'add-row-empty' || action === 'add-row-table' || action === 'add-col-table' ||
+      action === 'delete-row' || action === 'duplicate-row';
+    if (!isTableAction) return;
+    if (!inTable(btn) && !btn.closest('#page-actions')) return;
+    const tableId = btn.dataset.tableId || null;
+
+    if (action === 'sort') {
+      S.toggleSort(btn.dataset.colId, tableId);
+    } else if (action === 'col-menu') {
+      if (!S.requirePerm('manageColumns')) return;
+      openColumnMenu(btn, btn.dataset.colId, tableId);
+    } else if (action === 'clear-search') {
       S.clearSearch();
-    } else if (action === 'add-row-empty') {
-      S.addRow();
+    } else if (action === 'add-row-empty' || action === 'add-row-table') {
+      S.addRow({ tableId: tableId });
+    } else if (action === 'add-col-table') {
+      S.openColumnModal({ mode: 'add', tableId: tableId });
     } else if (action === 'delete-row') {
       if (!S.requirePerm('editRows')) return;
       const tr = btn.closest('tr[data-row-id]');
-      if (tr) S.deleteRow(tr.dataset.rowId);
+      if (tr) S.deleteRow(tr.dataset.rowId, tableId);
     } else if (action === 'duplicate-row') {
       if (!S.requirePerm('editRows')) return;
       const tr = btn.closest('tr[data-row-id]');
-      if (tr) S.duplicateRow(tr.dataset.rowId);
-    }
-  }
-
-  function handleHeadClick(e) {
-    const sortBtn = e.target.closest('[data-action="sort"]');
-    if (sortBtn) {
-      S.toggleSort(sortBtn.dataset.colId);
-      return;
-    }
-    const menuBtn = e.target.closest('[data-action="col-menu"]');
-    if (menuBtn) {
-      if (!S.requirePerm('manageColumns')) return;
-      openColumnMenu(menuBtn, menuBtn.dataset.colId);
+      if (tr) S.duplicateRow(tr.dataset.rowId, tableId);
     }
   }
 
@@ -352,7 +397,7 @@
 
     S.els.btnAddRow.addEventListener('click', function () { S.addRow(); });
     S.els.btnAddRowBottom.addEventListener('click', function () { S.addRow(); });
-    S.els.btnAddCol.addEventListener('click', function () { S.openColumnModal({ mode: 'add' }); });
+    S.els.btnAddCol.addEventListener('click', openAddColumn);
     S.els.btnExport.addEventListener('click', function () { openExportMenu(S.els.btnExport); });
     S.els.btnPrint.addEventListener('click', S.printLedger);
     S.els.btnLedgerMenu.addEventListener('click', function () { openLedgerMenu(S.els.btnLedgerMenu); });
@@ -368,19 +413,23 @@
       e.target.value = '';
     });
 
-    S.els.tableHead.addEventListener('click', handleHeadClick);
-    S.els.tableBody.addEventListener('click', handleTableClick);
-    S.els.tableBody.addEventListener('input', handleCellEdit);
-    S.els.tableBody.addEventListener('change', handleCellEdit);
-    S.els.tableBody.addEventListener('focusout', handleFocusOut);
-    S.els.tableBody.addEventListener('keydown', handleCellKeydown);
+    /* One delegated set of listeners on <main> covers the single table and
+       both sub-tables of multi-table ledgers. */
+    S.els.main.addEventListener('click', handleMainClick);
+    S.els.main.addEventListener('input', handleCellEdit);
+    S.els.main.addEventListener('change', handleCellEdit);
+    S.els.main.addEventListener('focusout', handleFocusOut);
+    S.els.main.addEventListener('keydown', handleCellKeydown);
 
     document.addEventListener('pointerdown', onDocPointerDown, true);
     document.addEventListener('keydown', onDocKeydown);
     window.addEventListener('scroll', onAnyScroll, true);
     window.addEventListener('resize', function () {
       S.closePopover(false);
-      if (S.currentLedger()) S.autoGrowAll(S.els.tableBody);
+      if (S.currentLedger()) {
+        S.autoGrowAll(S.els.tableBody);
+        S.autoGrowAll(S.els.multiTables);
+      }
     });
     window.addEventListener('beforeunload', function () {
       if (S.saveTimer) S.saveState({ silent: true });

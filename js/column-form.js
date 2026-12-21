@@ -20,7 +20,11 @@
     if (!S.requirePerm('manageColumns')) return;
     const mode = opts.mode === 'edit' ? 'edit' : 'add';
     const ledger = S.currentLedger();
-    const editing = mode === 'edit' ? ledger.columns.find(function (c) { return c.id === opts.colId; }) : null;
+    const table = S.getTable(opts.tableId);
+    if (!table) return;
+    const multi = S.isMultiLedger(ledger);
+    const scopeLabel = multi ? 'جدول «' + table.name + '»' : 'جدول الدفتر';
+    const editing = mode === 'edit' ? table.columns.find(function (c) { return c.id === opts.colId; }) : null;
     if (mode === 'edit' && !editing) return;
 
     const insertAfter = opts.insertAfter || null;
@@ -39,8 +43,8 @@
           '<button type="button" class="modal-close" data-modal-close aria-label="إغلاق"><svg class="icon"><use href="#i-x"/></svg></button>' +
           '<div class="modal-head">' +
             '<span class="modal-head-icon"><svg class="icon"><use href="#i-' + (editing ? 'edit' : 'columns') + '"/></svg></span>' +
-            '<div><h2 id="column-modal-title">' + (editing ? 'تعديل العمود' : 'إضافة عمود جديد') + '</h2>' +
-            '<p>' + (editing ? 'عدّل الاسم أو النوع أو الإعدادات، وستُحدَّث كل القيود تلقائيًا.' : 'اختر اسم العمود ونوع البيانات، وسيظهر فورًا في جدول الدفتر.') + '</p></div>' +
+            '<div><h2 id="column-modal-title">' + (editing ? 'تعديل العمود' : 'إضافة عمود جديد') + (multi ? ' — ' + esc(table.name) : '') + '</h2>' +
+            '<p>' + (editing ? 'عدّل الاسم أو النوع أو الإعدادات، وستُحدَّث كل القيود تلقائيًا.' : 'اختر اسم العمود ونوع البيانات، وسيظهر فورًا في ' + esc(scopeLabel) + '.') + '</p></div>' +
           '</div>' +
           '<form id="column-form" novalidate>' +
             '<div class="form-field" data-field="name">' +
@@ -131,10 +135,10 @@
 
           if (!name) {
             showError(nameField, 'اكتب اسم العمود أولًا.');
-          } else if (ledger.columns.some(function (c) {
+          } else if (table.columns.some(function (c) {
             return (!editing || c.id !== editing.id) && c.name.trim().toLowerCase() === name.toLowerCase();
           })) {
-            showError(nameField, 'يوجد عمود بهذا الاسم بالفعل في هذا الدفتر.');
+            showError(nameField, multi ? 'يوجد عمود بهذا الاسم بالفعل في جدول «' + table.name + '».' : 'يوجد عمود بهذا الاسم بالفعل في هذا الدفتر.');
           }
 
           let colOptions = [];
@@ -168,7 +172,7 @@
             editing.total = wantsTotal;
 
             if (oldType !== type) {
-              ledger.rows.forEach(function (row) {
+              table.rows.forEach(function (row) {
                 const raw = row.cells[editing.id] == null ? '' : String(row.cells[editing.id]);
                 let v = raw;
                 if (type === 'number' || type === 'currency') {
@@ -186,7 +190,7 @@
                 row.cells[editing.id] = v;
               });
             } else if (type === 'select') {
-              ledger.rows.forEach(function (row) {
+              table.rows.forEach(function (row) {
                 const v = row.cells[editing.id];
                 if (v && !colOptions.includes(v)) row.cells[editing.id] = '';
               });
@@ -195,7 +199,7 @@
             S.saveState();
             S.renderSummary(false);
             S.renderTable({});
-            S.toast('تم تحديث العمود «' + name + '»', 'success');
+            S.toast('تم تحديث العمود «' + name + '»' + (multi ? ' في ' + table.name : ''), 'success');
             return;
           }
 
@@ -203,19 +207,20 @@
             id: S.uid('col'), name: name, type: type, unit: unit,
             options: colOptions, total: wantsTotal
           };
-          let insertIndex = ledger.columns.length;
+          let insertIndex = table.columns.length;
           if (insertAfter) {
-            const afterIndex = ledger.columns.findIndex(function (c) { return c.id === insertAfter; });
+            const afterIndex = table.columns.findIndex(function (c) { return c.id === insertAfter; });
             if (afterIndex >= 0) insertIndex = afterIndex + 1;
           }
-          ledger.columns.splice(insertIndex, 0, newCol);
+          table.columns.splice(insertIndex, 0, newCol);
           close();
           S.saveState();
           S.renderSummary(false);
           S.renderTable({});
-          S.toast('تمت إضافة العمود «' + name + '»', 'success');
+          S.toast('تمت إضافة العمود «' + name + '»' + (multi ? ' إلى ' + table.name : ''), 'success');
           requestAnimationFrame(function () {
-            const th = S.els.tableHead.querySelector('th[data-col-id="' + newCol.id + '"]');
+            const head = S.tableHeadFor(table.id);
+            const th = head && head.querySelector('th[data-col-id="' + newCol.id + '"]');
             if (th) th.scrollIntoView({ block: 'nearest', inline: 'center' });
           });
         });

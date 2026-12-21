@@ -14,6 +14,7 @@
   }
 
   function countLabel(n) {
+    if (n === 0) return 'لا قيود';
     if (n === 1) return 'قيد واحد';
     if (n === 2) return 'قيدان';
     if (n >= 3 && n <= 10) return n + ' قيود';
@@ -31,21 +32,24 @@
     return value;
   }
 
-  function renderStats(ledger) {
+  function renderStats(table, options) {
+    options = options || {};
     const cards = [];
-    cards.push({ label: 'إجمالي القيود', value: String(ledger.rows.length), unit: '', net: false });
+    if (!options.omitCount) {
+      cards.push({ label: 'إجمالي القيود', value: String(table.rows.length), unit: '', net: false });
+    }
 
-    ledger.columns.forEach(function (col) {
+    table.columns.forEach(function (col) {
       if (!(col.total && S.isNumericType(col.type))) return;
       cards.push({
         label: col.name,
-        value: S.formatNumber(S.sumColumn(ledger, col.id)),
+        value: S.formatNumber(S.sumColumn(table, col.id)),
         unit: col.unit || (col.type === 'currency' ? 'ج.م' : ''),
         net: false
       });
     });
 
-    const net = S.getNet(ledger);
+    const net = S.getNet(table);
     if (net) {
       cards.push({
         label: net.label,
@@ -56,6 +60,7 @@
       });
     }
 
+    if (!cards.length) return '';
     return '<div class="print-stats">' + cards.map(function (c) {
       return '<div class="print-stat' + (c.net ? ' is-net' : '') + (c.negative ? ' is-negative' : '') + '">' +
         '<span class="print-stat-label">' + esc(c.label) + '</span>' +
@@ -65,60 +70,81 @@
     }).join('') + '</div>';
   }
 
+  function renderPrintTable(table) {
+    const cols = table.columns;
+    const rows = table.rows;
+    if (!rows.length) return '<div class="print-empty">لا توجد قيود مسجّلة في هذا الجدول.</div>';
+
+    let html = '<table class="print-table"><thead><tr>';
+    html += '<th class="print-idx">#</th>';
+    cols.forEach(function (col) {
+      const numeric = S.isNumericType(col.type);
+      html += '<th' + (numeric ? ' class="num"' : '') + '>' + esc(col.name) +
+        (col.unit ? '<span class="print-unit">' + esc(col.unit) + '</span>' : '') + '</th>';
+    });
+    html += '</tr></thead><tbody>';
+
+    rows.forEach(function (row, index) {
+      html += '<tr><td class="print-idx">' + (index + 1) + '</td>';
+      cols.forEach(function (col) {
+        const text = cellText(col, row.cells[col.id]);
+        const classes = [];
+        if (S.isNumericType(col.type)) classes.push('num');
+        if (col.type === 'note') classes.push('print-note');
+        html += '<td' + (classes.length ? ' class="' + classes.join(' ') + '"' : '') + '>' + esc(text) + '</td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody>';
+
+    const totalCols = cols.filter(function (c) { return c.total && S.isNumericType(c.type); });
+    if (totalCols.length) {
+      const labelIdx = cols.findIndex(function (c) { return !(c.total && S.isNumericType(c.type)); });
+      html += '<tfoot><tr><td class="print-idx"></td>';
+      cols.forEach(function (col, idx) {
+        if (col.total && S.isNumericType(col.type)) {
+          html += '<td class="num">' + esc(S.formatNumber(S.sumColumn(table, col.id))) + '</td>';
+        } else if (idx === labelIdx) {
+          html += '<td>الإجمالي</td>';
+        } else {
+          html += '<td></td>';
+        }
+      });
+      html += '</tr></tfoot>';
+    }
+    html += '</table>';
+    return html;
+  }
+
   function renderPrintLedger(ledger) {
-    const cols = ledger.columns;
-    const rows = ledger.rows;
+    const multi = S.isMultiLedger(ledger);
+    const totalRows = S.ledgerRowCount(ledger);
 
     let html = '<section class="print-ledger" data-ledger-id="' + esc(ledger.id) + '">';
     html += '<div class="print-top">' +
       '<div class="print-brand"><svg class="icon"><use href="#i-logo"/></svg><span>دفاتر الصاغة</span></div>' +
-      '<div class="print-date">تاريخ التصدير: ' + esc(todayPrint()) + ' &nbsp;•&nbsp; ' + esc(countLabel(rows.length)) + '</div>' +
+      '<div class="print-date">تاريخ التصدير: ' + esc(todayPrint()) + ' &nbsp;•&nbsp; ' + esc(countLabel(totalRows)) + '</div>' +
     '</div>';
     html += '<h1 class="print-title">' + esc(ledger.name) + '</h1>';
     html += '<p class="print-desc">' + esc(ledger.desc) + '</p>';
-    html += renderStats(ledger);
 
-    if (!rows.length) {
-      html += '<div class="print-empty">لا توجد قيود مسجّلة في هذا الدفتر.</div>';
+    if (multi) {
+      ledger.tables.forEach(function (table, index) {
+        html += '<section class="print-subtable" data-print-table="' + esc(table.id) + '">';
+        html += '<div class="print-subhead"><h2 class="print-subtitle">' + esc(table.name) + '</h2>' +
+          '<span class="print-subcount">' + esc(countLabel(table.rows.length)) + '</span></div>';
+        html += renderStats(table);
+        html += renderPrintTable(table);
+        if (index < ledger.tables.length - 1) html += '<div class="print-subsep"></div>';
+        html += '</section>';
+      });
     } else {
-      html += '<table class="print-table"><thead><tr>';
-      html += '<th class="print-idx">#</th>';
-      cols.forEach(function (col) {
-        const numeric = S.isNumericType(col.type);
-        html += '<th' + (numeric ? ' class="num"' : '') + '>' + esc(col.name) +
-          (col.unit ? '<span class="print-unit">' + esc(col.unit) + '</span>' : '') + '</th>';
-      });
-      html += '</tr></thead><tbody>';
-
-      rows.forEach(function (row, index) {
-        html += '<tr><td class="print-idx">' + (index + 1) + '</td>';
-        cols.forEach(function (col) {
-          const text = cellText(col, row.cells[col.id]);
-          const classes = [];
-          if (S.isNumericType(col.type)) classes.push('num');
-          if (col.type === 'note') classes.push('print-note');
-          html += '<td' + (classes.length ? ' class="' + classes.join(' ') + '"' : '') + '>' + esc(text) + '</td>';
-        });
-        html += '</tr>';
-      });
-      html += '</tbody>';
-
-      const totalCols = cols.filter(function (c) { return c.total && S.isNumericType(c.type); });
-      if (totalCols.length) {
-        const labelIdx = cols.findIndex(function (c) { return !(c.total && S.isNumericType(c.type)); });
-        html += '<tfoot><tr><td class="print-idx"></td>';
-        cols.forEach(function (col, idx) {
-          if (col.total && S.isNumericType(col.type)) {
-            html += '<td class="num">' + esc(S.formatNumber(S.sumColumn(ledger, col.id))) + '</td>';
-          } else if (idx === labelIdx) {
-            html += '<td>الإجمالي</td>';
-          } else {
-            html += '<td></td>';
-          }
-        });
-        html += '</tr></tfoot>';
+      html += renderStats(ledger);
+      if (!ledger.rows.length) {
+        html += '<div class="print-empty">لا توجد قيود مسجّلة في هذا الدفتر.</div>';
+      } else {
+        html += renderPrintTable(ledger);
       }
-      html += '</table>';
     }
 
     html += '<div class="print-foot"><span>دفاتر الصاغة — ' + esc(ledger.name) + '</span>' +
@@ -201,4 +227,7 @@
       'اختر «حفظ بتنسيق PDF» (Save as PDF) من نافذة الطباعة لتنزيل كل الدفاتر في ملف PDF واحد.'
     );
   };
+
+  /* Exposed for testing */
+  S.renderPrintLedgerHTML = renderPrintLedger;
 })(window.Sagha = window.Sagha || {});

@@ -148,12 +148,13 @@
             <button type="button" class="btn btn-primary btn-lg" id="btn-add-row">
               <svg class="icon"><use href="#i-plus"/></svg><span>إضافة قيد</span>
             </button>
+            <div class="multi-add-actions" id="multi-add-actions" hidden></div>
           </div>
         </header>
 
         <section class="summary-grid" id="summary-grid" aria-label="ملخص الدفتر"></section>
 
-        <section class="table-card" aria-label="جدول الدفتر">
+        <section class="table-card" id="ledger-card" aria-label="جدول الدفتر">
           <div class="table-toolbar">
             <div class="toolbar-search">
               <label class="search-box" for="search-input">
@@ -187,7 +188,7 @@
             </table>
           </div>
 
-          <div class="table-foot">
+          <div class="table-foot" id="single-foot">
             <button type="button" class="add-row-inline" id="btn-add-row-bottom">
               <span class="add-row-plus"><svg class="icon"><use href="#i-plus"/></svg></span>
               <span>إضافة قيد جديد</span>
@@ -198,6 +199,8 @@
             </div>
           </div>
         </section>
+
+        <section class="multi-tables" id="multi-tables" aria-label="جداول الدفتر" hidden></section>
 
         <footer class="page-footer">
           <span>دفاتر الصاغة — كل الأرقام قابلة للتعديل والإجماليات تُحسب تلقائيًا.</span>
