@@ -223,19 +223,20 @@
             return normalizeTable(found, defTable, false);
           });
         } else if (input && typeof input === 'object' && Array.isArray(input.columns) && Array.isArray(input.rows)) {
-          /* Legacy flat merchants backup: keep its columns/rows in the first
-             table (now named «كسر», id work). If it is the untouched old
-             sample (exactly the five original sample rows), seed the second
-             table («شغل», id scrap) with its sample data; otherwise start it
-             with default columns + no rows. */
+          /* Legacy flat merchants backup: keep its columns/rows in the work
+             table (id work, now named «كسر»). If it is the untouched old
+             sample (exactly the five original sample rows), seed the scrap
+             table (id scrap, named «شغل») with its sample data; otherwise
+             start it with default columns + no rows. Order-independent:
+             tables are matched by id, not by position. */
           const legacySampleIds = ['merchants_r1', 'merchants_r2', 'merchants_r3', 'merchants_r4', 'merchants_r5'];
           const legacyIds = input.rows.map(function (r) { return r && r.id; });
           const isLegacySample = legacyIds.length === legacySampleIds.length &&
             legacySampleIds.every(function (id) { return legacyIds.indexOf(id) >= 0; });
-          tables = def.tables.map(function (defTable, idx) {
-            if (idx === 0) {
+          tables = def.tables.map(function (defTable) {
+            if (defTable.id === 'work') {
               /* In the old untouched sample, row r2 was the scrap record;
-                 it now lives in the second table («شغل», id scrap) instead. */
+                 it now lives in the scrap table («شغل») instead. */
               const workRows = isLegacySample
                 ? input.rows.filter(function (r) { return r.id !== 'merchants_r2'; })
                 : input.rows;

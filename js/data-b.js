@@ -122,17 +122,54 @@
       id: 'merchants',
       name: 'دفتر التجار',
       icon: 'merchants',
-      tag: 'حسابات التجار: كسر وشغل',
-      desc: 'جدولان في صفحة واحدة: «كسر» على اليمين و«شغل» على اليسار — الأوزان، العيار، سعر الجرام، القيمة (تُحسب تلقائيًا)، المدفوع، والمتبقي.',
+      tag: 'حسابات التجار: شغل وكسر',
+      desc: 'جدولان في صفحة واحدة: «شغل» على اليمين و«كسر» على اليسار — الأوزان، العيار، سعر الجرام، القيمة (تُحسب تلقائيًا في جدول كسر)، المدفوع، والمتبقي.',
       accent: '#975782', accentSoft: '#f5e8f1', accentInk: '#6e3a5e',
+      /* ترتيب الجدولين هنا هو ترتيب العرض في الصفحة (RTL: الأول يمينًا
+         والثاني يسارًا) وكذلك ترتيب التصدير والطباعة والإجماليات. المعرفان
+         الداخليان scrap وwork ثابتان للحفاظ على البيانات المحفوظة:
+         - scrap («شغل») الآن على اليمين.
+         - work («كسر») الآن على اليسار، وفيه عمود القيمة المحسوب تلقائيًا
+           بمعادلة (العيار × وزن الذهب) ÷ 875. */
       tables: [
+        {
+          id: 'scrap',
+          name: 'شغل',
+          icon: 'scale',
+          columns: [
+            { id: 'k_date', name: 'التاريخ', type: 'date' },
+            { id: 'k_name', name: 'اسم التاجر', type: 'text' },
+            { id: 'k_phone', name: 'الهاتف', type: 'text' },
+            { id: 'k_item', name: 'الصنف', type: 'text' },
+            { id: 'k_weight', name: 'وزن الكسر', type: 'number', unit: 'جم', total: true },
+            { id: 'k_k', name: 'العيار', type: 'select', options: KARATS.slice() },
+            { id: 'k_price', name: 'سعر الجرام', type: 'currency', unit: 'ج.م', total: false },
+            { id: 'k_value', name: 'القيمة', type: 'currency', unit: 'ج.م', total: true },
+            { id: 'k_paid', name: 'المدفوع', type: 'currency', unit: 'ج.م', total: true },
+            { id: 'k_notes', name: 'ملاحظات', type: 'note' }
+          ],
+          net: { plus: 'k_value', minus: 'k_paid', label: 'المتبقي على التجار', unit: 'ج.م' },
+          rows: [
+            {
+              id: 'merchants_r2',
+              cells: {
+                k_date: ago(2), k_name: 'مؤسسة النور للذهب', k_phone: '01122334455', k_item: 'كسر ذهب عيار 21',
+                k_weight: '45.5', k_k: 'عيار 21', k_price: '4780', k_value: '217490', k_paid: '217490', k_notes: 'تم السداد بالكامل'
+              }
+            },
+            {
+              id: 'merchants_r6',
+              cells: {
+                k_date: ago(4), k_name: 'تاجر الكسر - العتبة', k_phone: '01066554433', k_item: 'كسر مشغولات عيار 18',
+                k_weight: '18.4', k_k: 'عيار 18', k_price: '4500', k_value: '82800', k_paid: '60000', k_notes: 'متبقي 22,800 ج.م'
+              }
+            }
+          ]
+        },
         {
           id: 'work',
           name: 'كسر',
           icon: 'tzjiya',
-          /* الجدول الأيمن (المسمى الآن «كسر»): القيمة تُحسب تلقائيًا
-             (العيار × وزن الذهب) ÷ 875. المعرف الداخلي work يبقى كما هو
-             للحفاظ على البيانات المحفوظة. */
           computedPreset: { col: 'm_value', a: 'm_k', b: 'm_weight', div: 875 },
           columns: [
             { id: 'm_date', name: 'التاريخ', type: 'date' },
@@ -174,40 +211,6 @@
               cells: {
                 m_date: ago(7), m_name: 'معرض الياقوت', m_phone: '01099887766', m_item: 'مشغولات عيار 21',
                 m_weight: '22.75', m_k: 'عيار 21', m_price: '5050', m_value: '0.55', m_paid: '0.55', m_notes: 'فاتورة 118'
-              }
-            }
-          ]
-        },
-        {
-          id: 'scrap',
-          name: 'شغل',
-          icon: 'scale',
-          columns: [
-            { id: 'k_date', name: 'التاريخ', type: 'date' },
-            { id: 'k_name', name: 'اسم التاجر', type: 'text' },
-            { id: 'k_phone', name: 'الهاتف', type: 'text' },
-            { id: 'k_item', name: 'الصنف', type: 'text' },
-            { id: 'k_weight', name: 'وزن الكسر', type: 'number', unit: 'جم', total: true },
-            { id: 'k_k', name: 'العيار', type: 'select', options: KARATS.slice() },
-            { id: 'k_price', name: 'سعر الجرام', type: 'currency', unit: 'ج.م', total: false },
-            { id: 'k_value', name: 'القيمة', type: 'currency', unit: 'ج.م', total: true },
-            { id: 'k_paid', name: 'المدفوع', type: 'currency', unit: 'ج.م', total: true },
-            { id: 'k_notes', name: 'ملاحظات', type: 'note' }
-          ],
-          net: { plus: 'k_value', minus: 'k_paid', label: 'المتبقي على التجار', unit: 'ج.م' },
-          rows: [
-            {
-              id: 'merchants_r2',
-              cells: {
-                k_date: ago(2), k_name: 'مؤسسة النور للذهب', k_phone: '01122334455', k_item: 'كسر ذهب عيار 21',
-                k_weight: '45.5', k_k: 'عيار 21', k_price: '4780', k_value: '217490', k_paid: '217490', k_notes: 'تم السداد بالكامل'
-              }
-            },
-            {
-              id: 'merchants_r6',
-              cells: {
-                k_date: ago(4), k_name: 'تاجر الكسر - العتبة', k_phone: '01066554433', k_item: 'كسر مشغولات عيار 18',
-                k_weight: '18.4', k_k: 'عيار 18', k_price: '4500', k_value: '82800', k_paid: '60000', k_notes: 'متبقي 22,800 ج.م'
               }
             }
           ]
