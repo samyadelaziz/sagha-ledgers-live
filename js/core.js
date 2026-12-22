@@ -207,7 +207,7 @@
     return S.state.ledgers[S.state.activeLedgerId] || S.state.ledgers.daily || Object.values(S.state.ledgers)[0];
   };
 
-  /* ---------- Multi-table ledgers (e.g. دفتر التجار: شغل / كسر) ---------- */
+  /* ---------- Multi-table ledgers (e.g. دفتر التجار: كسر / شغل) ---------- */
   S.isMultiLedger = function (ledger) {
     return !!(ledger && Array.isArray(ledger.tables) && ledger.tables.length > 0);
   };

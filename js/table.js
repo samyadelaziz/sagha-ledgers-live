@@ -208,7 +208,7 @@
     return n + ' قيدًا';
   }
 
-  /* ---------- Sub-table card for multi-table ledgers (شغل / كسر) ---------- */
+  /* ---------- Sub-table card for multi-table ledgers (كسر / شغل) ---------- */
   function renderSubTableCard(table, canEdit, canCols, flashId) {
     const tid = esc(table.id);
     const tname = esc(table.name);

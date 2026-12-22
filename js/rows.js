@@ -305,7 +305,7 @@
     const multi = S.isMultiLedger(ledger);
     S.openConfirm({
       title: 'استعادة النموذج التجريبي',
-      message: 'سيتم استبدال أعمدة وقيود <strong>' + S.escapeHTML(ledger.name) + '</strong>' + (multi ? ' (جدولي شغل وكسر)' : '') + ' بالنسخة التجريبية الأصلية.',
+      message: 'سيتم استبدال أعمدة وقيود <strong>' + S.escapeHTML(ledger.name) + '</strong>' + (multi ? ' (جدولي كسر وشغل)' : '') + ' بالنسخة التجريبية الأصلية.',
       note: 'أي تعديلات أجريتها على هذا الدفتر من تغيير للأعمدة أو إضافة وحذف للقيود سيتم استبدالها.',
       confirmText: 'استعادة النموذج',
       icon: 'i-rotate',

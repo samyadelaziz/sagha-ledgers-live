@@ -195,7 +195,7 @@
   }
 
   /* Multi-table ledgers (دفتر التجار) export as one sheet per table:
-     "دفتر التجار - شغل" and "دفتر التجار - كسر". */
+     "دفتر التجار - كسر" and "دفتر التجار - شغل" (in table order). */
   function sheetsFromLedger(ledger, usedNames) {
     if (S.isMultiLedger(ledger)) {
       return ledger.tables.map(function (table) {

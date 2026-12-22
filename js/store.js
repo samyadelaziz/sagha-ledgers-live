@@ -77,8 +77,8 @@
     return String(value == null ? '' : value).replace(/[\s\u0640\u064B-\u0652]/g, '').toLowerCase();
   }
 
-  /* The work table of دفتر التجار has a built-in computed «القيمة» column:
-     (العيار × الوزن) ÷ 875. Saved states and old backups created before this
+  /* The first table of دفتر التجار (id work, displayed as «كسر») has a
+     built-in computed «القيمة» column: (العيار × الوزن) ÷ 875. Old backups created before this
      feature have no formula on the column, so it is attached here by column id,
      or — if the columns were rebuilt/reordered by name — by the Arabic names. */
   function ensureWorkFormula(columns, defTable) {
@@ -212,7 +212,7 @@
     S.LEDGER_DEFS.forEach((def) => {
       const input = raw.ledgers[def.id];
 
-      /* Multi-table ledger (دفتر التجار → شغل / كسر) */
+      /* Multi-table ledger (دفتر التجار → الجدول الأول «كسر» ثم «شغل») */
       if (Array.isArray(def.tables)) {
         let tables = null;
         if (input && typeof input === 'object' && Array.isArray(input.tables)) {
@@ -224,9 +224,10 @@
           });
         } else if (input && typeof input === 'object' && Array.isArray(input.columns) && Array.isArray(input.rows)) {
           /* Legacy flat merchants backup: keep its columns/rows in the first
-             table (شغل). If it is the untouched old sample (exactly the five
-             original sample rows), seed كسر with its sample data; otherwise
-             start كسر with default columns + no rows. */
+             table (now named «كسر», id work). If it is the untouched old
+             sample (exactly the five original sample rows), seed the second
+             table («شغل», id scrap) with its sample data; otherwise start it
+             with default columns + no rows. */
           const legacySampleIds = ['merchants_r1', 'merchants_r2', 'merchants_r3', 'merchants_r4', 'merchants_r5'];
           const legacyIds = input.rows.map(function (r) { return r && r.id; });
           const isLegacySample = legacyIds.length === legacySampleIds.length &&
@@ -234,7 +235,7 @@
           tables = def.tables.map(function (defTable, idx) {
             if (idx === 0) {
               /* In the old untouched sample, row r2 was the scrap record;
-                 it now lives in the كسر table instead. */
+                 it now lives in the second table («شغل», id scrap) instead. */
               const workRows = isLegacySample
                 ? input.rows.filter(function (r) { return r.id !== 'merchants_r2'; })
                 : input.rows;
