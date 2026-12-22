@@ -169,6 +169,9 @@
     if (prev && prev.isConnected && typeof prev.focus === 'function') {
       try { prev.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
     }
+    const onClose = S.modalOnClose;
+    S.modalOnClose = null;
+    if (typeof onClose === 'function') onClose();
   };
 
   S.openModal = function (options) {
@@ -178,6 +181,7 @@
     if (active && active !== document.body && !root.contains(active)) S.lastFocusBeforeModal = active;
 
     root.innerHTML = options.html;
+    S.modalOnClose = typeof options.onClose === 'function' ? options.onClose : null;
     document.body.classList.add('modal-open');
     const overlay = root.querySelector('.modal-overlay');
     const modal = root.querySelector('.modal');

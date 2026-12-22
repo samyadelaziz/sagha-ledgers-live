@@ -23,6 +23,7 @@
 
     S.renderNav();
     S.renderHeader(ledger);
+    if (typeof S.renderTraderContext === 'function') S.renderTraderContext(ledger);
     S.renderBanner();
     S.renderSummary(!!options.animate);
 

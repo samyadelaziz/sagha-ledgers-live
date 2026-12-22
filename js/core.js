@@ -83,24 +83,57 @@
   };
 
   /* ---------- Auto-computed columns (formulas) ----------
-     A column may carry `formula: { a: '<colId>', b: '<colId>', div: <number> }`.
-     Its value is calculated for every row as (a × b) ÷ div, is read-only in
-     the table, and updates automatically whenever one of its inputs changes. */
-  S.isComputedColumn = function (col) {
-    return !!(col && col.formula && typeof col.formula === 'object' &&
-      S.safeId(col.formula.a) && S.safeId(col.formula.b) &&
-      Number.isFinite(Number(col.formula.div)) && Number(col.formula.div) !== 0);
+     Two kinds of computed columns are supported:
+     1) Line formula — `formula: { a: '<colId>', b: '<colId>', div: <number> }`:
+        value = (a × b) ÷ div.
+     2) Trader-wage formula — `formula: { kind: 'traderWage', item, weight, karat, div }`:
+        value = (wage of the row's item for the selected trader from صفحة التجار)
+                × (weight × karat) ÷ div  (div = 21 → weight converted to 21k).
+     Computed values are read-only in the table and update automatically
+     whenever one of their inputs (or the selected trader) changes. */
+  S.isLineFormula = function (formula) {
+    return !!(formula && typeof formula === 'object' && !formula.kind &&
+      S.safeId(formula.a) && S.safeId(formula.b) &&
+      Number.isFinite(Number(formula.div)) && Number(formula.div) !== 0);
   };
 
-  /* Returns valid formula metadata that references two existing columns. */
+  S.isWageFormula = function (formula) {
+    return !!(formula && typeof formula === 'object' && formula.kind === 'traderWage' &&
+      S.safeId(formula.item) && S.safeId(formula.weight) && S.safeId(formula.karat) &&
+      Number.isFinite(Number(formula.div)) && Number(formula.div) > 0);
+  };
+
+  S.isComputedColumn = function (col) {
+    return !!(col && (S.isLineFormula(col.formula) || S.isWageFormula(col.formula)));
+  };
+
+  /* Column ids a formula reads from (used to protect inputs / trigger recalcs). */
+  S.formulaInputs = function (formula) {
+    if (!formula || typeof formula !== 'object') return [];
+    if (formula.kind === 'traderWage') return [formula.item, formula.weight, formula.karat];
+    return [formula.a, formula.b];
+  };
+
+  /* Returns valid formula metadata that references existing columns. */
   S.normalizeFormula = function (formula, columns, selfId) {
     if (!formula || typeof formula !== 'object') return null;
+    const has = function (id) { return columns.some(function (c) { return c.id === id; }); };
+    if (formula.kind === 'traderWage') {
+      const item = S.safeId(formula.item);
+      const weight = S.safeId(formula.weight);
+      const karat = S.safeId(formula.karat);
+      const div = Number(formula.div);
+      if (!item || !weight || !karat || !Number.isFinite(div) || div <= 0) return null;
+      if (item === weight || item === karat || weight === karat) return null;
+      if (selfId && (item === selfId || weight === selfId || karat === selfId)) return null;
+      if (!has(item) || !has(weight) || !has(karat)) return null;
+      return { kind: 'traderWage', item: item, weight: weight, karat: karat, div: div };
+    }
     const a = S.safeId(formula.a);
     const b = S.safeId(formula.b);
     const div = Number(formula.div);
     if (!a || !b || a === b || (selfId && (a === selfId || b === selfId))) return null;
     if (!Number.isFinite(div) || div === 0) return null;
-    const has = function (id) { return columns.some(function (c) { return c.id === id; }); };
     if (!has(a) || !has(b)) return null;
     return { a: a, b: b, div: div };
   };
@@ -119,12 +152,101 @@
     return Number(n.toFixed(type === 'currency' ? 2 : 3));
   };
 
-  /* Computed value as a normalized numeric string, or '' when inputs are missing. */
-  S.computeCell = function (table, col, row) {
+  /* ---------- Traders page lookups (for the trader-wage formula) ---------- */
+  S.traderName = function (value) {
+    return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+  };
+
+  /* Normalized key used to match «نوع الصنف» / «الصنف» (ignores spacing,
+     tatweel and diacritics). */
+  S.itemKey = function (value) {
+    return String(value == null ? '' : value)
+      .replace(/[\u0640\u064B-\u0652]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  };
+
+  /* Lists the distinct traders recorded in صفحة «التجار» in display order.
+     Each record: { name, phones: [], items: [], wages: Map(itemKey → wage) }. */
+  S.traderRecords = function (ledgers) {
+    const src = ledgers || (S.state && S.state.ledgers) || {};
+    const traders = src.traders;
+    const order = [];
+    const map = new Map();
+    if (traders && Array.isArray(traders.rows)) {
+      traders.rows.forEach(function (row) {
+        const cells = (row && row.cells) || {};
+        const name = S.traderName(cells.tr_name);
+        if (!name) return;
+        let rec = map.get(name);
+        if (!rec) {
+          rec = { name: name, phones: [], items: [], wages: new Map() };
+          map.set(name, rec);
+          order.push(rec);
+        }
+        const phone = String(cells.tr_phone == null ? '' : cells.tr_phone).trim();
+        if (phone && rec.phones.indexOf(phone) < 0) rec.phones.push(phone);
+        const item = S.traderName(cells.tr_item);
+        if (!item) return;
+        const key = S.itemKey(item);
+        if (!key) return;
+        if (rec.items.indexOf(item) < 0) rec.items.push(item);
+        const wage = S.parseNumber(cells.tr_wage);
+        if (Number.isFinite(wage)) rec.wages.set(key, wage);
+      });
+    }
+    return order;
+  };
+
+  /* Item → wage map for one trader (null when the trader is not in صفحة التجار). */
+  S.wageMapFor = function (traderName, ledgers) {
+    const name = S.traderName(traderName);
+    if (!name) return null;
+    const rec = S.traderRecords(ledgers).find(function (r) { return r.name === name; });
+    return rec ? rec.wages : null;
+  };
+
+  S.currentTraderWages = function () {
+    if (!S.state) return null;
+    return S.wageMapFor(S.state.activeTrader);
+  };
+
+  S.hasValidActiveTrader = function (ledgers) {
+    const name = S.traderName(S.state && S.state.activeTrader);
+    if (!name) return false;
+    return S.traderRecords(ledgers).some(function (r) { return r.name === name; });
+  };
+
+  /* Computed value as a normalized numeric string, or '' when inputs are missing.
+     ctx.wages (optional) overrides the selected trader's item→wage map
+     (used while normalizing/importing a state before it becomes S.state). */
+  S.computeCell = function (table, col, row, ctx) {
     if (!S.isComputedColumn(col) || !table || !row) return '';
     const f = col.formula;
-    const colA = table.columns.find(function (c) { return c.id === f.a; });
-    const colB = table.columns.find(function (c) { return c.id === f.b; });
+    const findCol = function (id) { return table.columns.find(function (c) { return c.id === id; }); };
+
+    if (S.isWageFormula(f)) {
+      const itemCol = findCol(f.item);
+      const weightCol = findCol(f.weight);
+      const karatCol = findCol(f.karat);
+      if (!itemCol || !weightCol || !karatCol) return '';
+      const weight = S.formulaNumber(row.cells[weightCol.id]);
+      const karat = S.formulaNumber(row.cells[karatCol.id]);
+      if (!Number.isFinite(weight) || !Number.isFinite(karat)) return '';
+      const itemText = S.traderName(row.cells[itemCol.id]);
+      const itemKey = S.itemKey(itemText);
+      if (!itemKey) return '';
+      const wages = (ctx && ctx.wages !== undefined) ? ctx.wages : S.currentTraderWages();
+      if (!wages || typeof wages.get !== 'function') return '';
+      const wage = wages.get(itemKey);
+      if (!Number.isFinite(wage)) return '';
+      const result = S.roundComputed((wage * weight * karat) / Number(f.div), col.type);
+      return Number.isFinite(result) ? String(result) : '';
+    }
+
+    const colA = findCol(f.a);
+    const colB = findCol(f.b);
     if (!colA || !colB) return '';
     const a = S.formulaNumber(row.cells[colA.id]);
     const b = S.formulaNumber(row.cells[colB.id]);
@@ -133,12 +255,12 @@
     return Number.isFinite(result) ? String(result) : '';
   };
 
-  S.recalcRow = function (table, row) {
+  S.recalcRow = function (table, row, ctx) {
     if (!table || !row) return false;
     let changed = false;
     table.columns.forEach(function (col) {
       if (!S.isComputedColumn(col)) return;
-      const next = S.computeCell(table, col, row);
+      const next = S.computeCell(table, col, row, ctx);
       if (row.cells[col.id] !== next) {
         row.cells[col.id] = next;
         changed = true;
@@ -147,26 +269,30 @@
     return changed;
   };
 
-  S.recalcTable = function (table) {
+  S.recalcTable = function (table, ctx) {
     if (!table || !Array.isArray(table.rows)) return false;
     let changed = false;
-    table.rows.forEach(function (row) { if (S.recalcRow(table, row)) changed = true; });
+    table.rows.forEach(function (row) { if (S.recalcRow(table, row, ctx)) changed = true; });
     return changed;
   };
 
   S.formulaUsesColumn = function (table, colId) {
     return !!(table && Array.isArray(table.columns) && table.columns.some(function (c) {
-      return S.isComputedColumn(c) && (c.formula.a === colId || c.formula.b === colId);
+      return S.isComputedColumn(c) && S.formulaInputs(c.formula).indexOf(colId) >= 0;
     }));
   };
 
-  /* Human-readable formula, e.g. «(العيار × وزن الذهب) ÷ 875». */
+  /* Human-readable formula, e.g. «(العيار × وزن الذهب) ÷ 875» or
+     «أجرة الصنف (صفحة التجار) × (وزن الكسر × العيار) ÷ 21». */
   S.formulaText = function (table, col) {
     if (!S.isComputedColumn(col) || !table) return '';
     const nameOf = function (id) {
       const c = table.columns.find(function (x) { return x.id === id; });
       return c ? c.name : id;
     };
+    if (S.isWageFormula(col.formula)) {
+      return 'أجرة الصنف (صفحة التجار) × (' + nameOf(col.formula.weight) + ' × ' + nameOf(col.formula.karat) + ') ÷ ' + S.formatNumber(Number(col.formula.div));
+    }
     return '(' + nameOf(col.formula.a) + ' × ' + nameOf(col.formula.b) + ') ÷ ' + S.formatNumber(Number(col.formula.div));
   };
 
@@ -197,6 +323,7 @@
   S.flashRowId = null;
   S.popoverState = null;
   S.lastFocusBeforeModal = null;
+  S.modalOnClose = null;
   S.saveTimer = null;
   S.summaryRaf = null;
   S.storageErrorShown = false;

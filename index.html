@@ -162,6 +162,18 @@
           </div>
         </header>
 
+        <div class="trader-context" id="trader-context" hidden>
+          <span class="trader-context-icon" aria-hidden="true"><svg class="icon"><use href="#i-traders"/></svg></span>
+          <div class="trader-context-copy">
+            <span class="trader-context-label">التاجر المختار</span>
+            <strong class="trader-context-name" id="trader-context-name"></strong>
+            <span class="trader-context-meta" id="trader-context-meta"></span>
+          </div>
+          <button type="button" class="btn btn-soft btn-sm" id="btn-change-trader">
+            <svg class="icon"><use href="#i-rotate"/></svg><span>تغيير التاجر</span>
+          </button>
+        </div>
+
         <section class="summary-grid" id="summary-grid" aria-label="ملخص الدفتر"></section>
 
         <section class="table-card" id="ledger-card" aria-label="جدول الدفتر">
@@ -247,6 +259,7 @@
   <script src="js/pdf.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/users.js"></script>
+  <script src="js/trader-gate.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

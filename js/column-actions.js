@@ -52,7 +52,7 @@
     }
     if (S.formulaUsesColumn(table, colId)) {
       const computedNames = table.columns.filter(function (c) {
-        return S.isComputedColumn(c) && (c.formula.a === colId || c.formula.b === colId);
+        return S.isComputedColumn(c) && S.formulaInputs(c.formula).indexOf(colId) >= 0;
       }).map(function (c) { return '«' + c.name + '»'; }).join(' و');
       S.toast('لا يمكن حذف العمود «' + col.name + '» لأنه مستخدم في معادلة العمود ' + computedNames + '.', 'info', { duration: 6000 });
       return;

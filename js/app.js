@@ -511,7 +511,14 @@
     S.els.nav.addEventListener('click', function (e) {
       const btn = e.target.closest('[data-ledger]');
       if (!btn) return;
-      S.switchLedger(btn.dataset.ledger);
+      const id = btn.dataset.ledger;
+      /* دفتر التجار: يجب اختيار اسم التاجر أولًا قبل الدخول. */
+      if (id === 'merchants' && S.state.activeLedgerId !== 'merchants' && typeof S.openTraderGate === 'function') {
+        if (sidebarIsMobile() && !sidebarIsHidden()) setSidebarHidden(true);
+        S.openTraderGate({ mode: 'enter' });
+        return;
+      }
+      S.switchLedger(id);
       /* Auto-hide the mobile drawer once the ledger is chosen. */
       if (sidebarIsMobile() && !sidebarIsHidden()) setSidebarHidden(true);
     });
@@ -588,6 +595,8 @@
     S.initAccountUI();
     S.setSaveStatus('saved');
     S.renderAll({ animate: true, resetScroll: true });
+    /* Opening directly on دفتر التجار requires a selected trader first. */
+    if (typeof S.maybeGateMerchantsOnLoad === 'function') S.maybeGateMerchantsOnLoad();
   }
 
   function init() {

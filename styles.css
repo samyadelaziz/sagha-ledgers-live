@@ -473,6 +473,53 @@ h1, h2, h3, p { margin-top: 0; }
 .sample-banner-icon .icon { width: 16px; height: 16px; }
 .sample-banner-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 
+/* Selected-trader bar (دفتر التجار) */
+.trader-context {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 16px;
+  padding: 10px 13px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, #fff);
+  border-radius: 14px;
+  background: linear-gradient(90deg, #fffdfb, var(--accent-soft));
+  color: var(--accent-ink);
+  box-shadow: 0 6px 18px rgba(120, 70, 110, 0.07);
+}
+.trader-context[hidden] { display: none; }
+.trader-context.is-missing {
+  border-color: #ead6a8;
+  background: linear-gradient(90deg, #fff8e8, #fbf3e1);
+  color: #5f4b24;
+}
+.trader-context-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--accent);
+  color: #fff;
+}
+.trader-context.is-missing .trader-context-icon { background: #c59a44; }
+.trader-context-icon .icon { width: 19px; height: 19px; }
+.trader-context-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.trader-context-label { font-size: 11px; font-weight: 600; color: #7d5e78; }
+.trader-context.is-missing .trader-context-label { color: #8a6a2b; }
+.trader-context-name { font-family: var(--font-display); font-size: 15.5px; font-weight: 700; line-height: 1.6; }
+.trader-context-meta { flex-basis: 100%; font-size: 11.5px; line-height: 1.7; color: #6d6472; }
+.trader-context.is-missing .trader-context-meta { color: #7b6230; }
+.trader-context .btn { flex: none; height: 36px; }
+.trader-context .btn-soft { background: #fff; border: 1px solid color-mix(in srgb, var(--accent) 25%, #fff); }
+
 .link-btn {
   padding: 3px 2px;
   border: 0;
@@ -1514,6 +1561,99 @@ textarea.cell-note {
 }
 .modal-actions .btn { height: 42px; padding: 0 18px; }
 .modal-actions .btn-ghost { background: #fbf9f4; }
+
+/* Trader picker (before entering دفتر التجار) */
+.modal.trader-modal { width: min(560px, 100%); }
+.trader-modal .modal-head-icon { background: #e7eef8; color: #294b73; }
+.trader-gate-search { margin-bottom: 12px; }
+.trader-gate-search .search-box { width: 100%; }
+.trader-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(46vh, 380px);
+  overflow-y: auto;
+  padding: 2px;
+  margin: 0 -2px;
+  scrollbar-width: thin;
+  scrollbar-color: #d7cebd transparent;
+}
+.trader-option {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 11px 12px;
+  border: 1px solid #e9e2d5;
+  border-radius: 14px;
+  background: #fbf9f4;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.trader-option:hover { background: #fff; border-color: #d9cdb8; }
+.trader-option[hidden] { display: none; }
+.trader-option input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.trader-option-mark {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 2px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #cfc5b2;
+  border-radius: 50%;
+  background: #fff;
+  transition: border-color 0.15s ease;
+}
+.trader-option-mark::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #3f6ea5;
+  transform: scale(0);
+  transition: transform 0.15s ease;
+}
+.trader-option.is-selected,
+.trader-option:has(input:checked) {
+  border-color: #8fb0d6;
+  background: #f1f6fc;
+  box-shadow: 0 0 0 3px rgba(63, 110, 165, 0.1);
+}
+.trader-option.is-selected .trader-option-mark,
+.trader-option:has(input:checked) .trader-option-mark { border-color: #3f6ea5; }
+.trader-option.is-selected .trader-option-mark::after,
+.trader-option:has(input:checked) .trader-option-mark::after { transform: scale(1); }
+.trader-option input:focus-visible + .trader-option-mark { box-shadow: 0 0 0 3px rgba(63, 110, 165, 0.25); }
+.trader-option-copy { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.trader-option-name { color: #1c2a36; font-family: var(--font-display); font-size: 14.5px; font-weight: 700; line-height: 1.6; }
+.trader-option-meta { color: #5f6a75; font-size: 11.5px; line-height: 1.6; direction: rtl; unicode-bidi: plaintext; }
+.trader-option-items { color: #8a7f6c; font-size: 11px; line-height: 1.65; }
+.trader-no-results { margin: 14px 2px 4px; text-align: center; color: var(--muted); font-size: 12px; }
+.trader-gate-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 18px 10px 10px;
+  text-align: center;
+}
+.trader-gate-empty .empty-icon { background: #e7eef8; color: #294b73; border-color: #b9cde6; }
+.trader-gate-empty h3 { margin: 0; color: #1f2a35; font-family: var(--font-display); font-size: 15.5px; font-weight: 700; }
+.trader-gate-empty p { margin: 2px 0 0; max-width: 390px; color: var(--muted); font-size: 12.5px; line-height: 1.85; }
+
+@media (max-width: 560px) {
+  .trader-context { flex-wrap: wrap; }
+  .trader-context-copy { flex-basis: calc(100% - 50px); }
+  .trader-context .btn { width: 100%; justify-content: center; }
+  .trader-options { max-height: 38vh; }
+}
 
 /* ============================================================
    Toasts

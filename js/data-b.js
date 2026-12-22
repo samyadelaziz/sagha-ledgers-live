@@ -123,7 +123,7 @@
       name: 'دفتر التجار',
       icon: 'merchants',
       tag: 'حسابات التجار: شغل وكسر',
-      desc: 'جدولان في صفحة واحدة: «شغل» على اليمين و«كسر» على اليسار — الأوزان، العيار، سعر الجرام، القيمة (تُحسب تلقائيًا في جدول كسر)، المدفوع، والمتبقي.',
+      desc: 'جدولان في صفحة واحدة: «شغل» على اليمين و«كسر» على اليسار — الأوزان، العيار، سعر الجرام، القيمة (تُحسب تلقائيًا في جدول كسر)، المدفوع، والمتبقي. يُختار اسم التاجر قبل الدخول، وتُحسب «الأجرة» تلقائيًا في جدول «شغل» = أجرة الصنف من صفحة التجار × (الوزن × العيار ÷ 21).',
       accent: '#975782', accentSoft: '#f5e8f1', accentInk: '#6e3a5e',
       /* ترتيب الجدولين هنا هو ترتيب العرض في الصفحة (RTL: الأول يمينًا
          والثاني يسارًا) وكذلك ترتيب التصدير والطباعة والإجماليات. المعرفان
@@ -136,6 +136,9 @@
           id: 'scrap',
           name: 'شغل',
           icon: 'scale',
+          /* عمود «الأجرة» المحسوب: أجرة الصنف للتاجر المختار (من صفحة التجار)
+             × (الوزن × العيار ÷ 21). يُضاف تلقائيًا للنسخ المحفوظة القديمة. */
+          wagePreset: { col: 'k_wage', name: 'الأجرة', unit: 'ج.م', item: 'k_item', weight: 'k_weight', karat: 'k_k', div: 21 },
           columns: [
             { id: 'k_date', name: 'التاريخ', type: 'date' },
             { id: 'k_name', name: 'اسم التاجر', type: 'text' },
@@ -146,6 +149,7 @@
             { id: 'k_price', name: 'سعر الجرام', type: 'currency', unit: 'ج.م', total: false },
             { id: 'k_value', name: 'القيمة', type: 'currency', unit: 'ج.م', total: true },
             { id: 'k_paid', name: 'المدفوع', type: 'currency', unit: 'ج.م', total: true },
+            { id: 'k_wage', name: 'الأجرة', type: 'currency', unit: 'ج.م', total: true, formula: { kind: 'traderWage', item: 'k_item', weight: 'k_weight', karat: 'k_k', div: 21 } },
             { id: 'k_notes', name: 'ملاحظات', type: 'note' }
           ],
           net: { plus: 'k_value', minus: 'k_paid', label: 'المتبقي على التجار', unit: 'ج.م' },
@@ -153,14 +157,14 @@
             {
               id: 'merchants_r2',
               cells: {
-                k_date: ago(2), k_name: 'مؤسسة النور للذهب', k_phone: '01122334455', k_item: 'كسر ذهب عيار 21',
+                k_date: ago(2), k_name: 'مؤسسة النور للذهب', k_phone: '01122334455', k_item: 'غوايش عيار 21',
                 k_weight: '45.5', k_k: 'عيار 21', k_price: '4780', k_value: '217490', k_paid: '217490', k_notes: 'تم السداد بالكامل'
               }
             },
             {
               id: 'merchants_r6',
               cells: {
-                k_date: ago(4), k_name: 'تاجر الكسر - العتبة', k_phone: '01066554433', k_item: 'كسر مشغولات عيار 18',
+                k_date: ago(4), k_name: 'تاجر الجملة - الحسين', k_phone: '01233445566', k_item: 'سلاسل عيار 18',
                 k_weight: '18.4', k_k: 'عيار 18', k_price: '4500', k_value: '82800', k_paid: '60000', k_notes: 'متبقي 22,800 ج.م'
               }
             }
@@ -277,6 +281,7 @@
       app: S.APP_TAG,
       version: S.APP_VERSION,
       activeLedgerId: S.LEDGER_DEFS[0].id,
+      activeTrader: '',
       meta: {
         createdAt: now,
         updatedAt: now,

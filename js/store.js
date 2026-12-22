@@ -4,6 +4,9 @@
 
   function cloneFormula(formula) {
     if (!formula || typeof formula !== 'object') return null;
+    if (formula.kind === 'traderWage') {
+      return { kind: 'traderWage', item: formula.item, weight: formula.weight, karat: formula.karat, div: formula.div };
+    }
     return { a: formula.a, b: formula.b, div: formula.div };
   }
 
@@ -66,7 +69,7 @@
       list.forEach((col) => {
         if (!col.formula) return;
         const inputIsComputed = list.some((other) =>
-          other !== col && other.formula && (other.id === col.formula.a || other.id === col.formula.b));
+          other !== col && other.formula && col.formula && S.formulaInputs(col.formula).indexOf(other.id) >= 0);
         if (inputIsComputed) { delete col.formula; dropped = true; }
       });
     }
@@ -100,6 +103,33 @@
     const b = pick(preset.b, ['وزن الذهب', 'الوزن'], [result, a]);
     if (!b || !S.isNumericType(b.type) || b.id === a.id) return columns;
     result.formula = { a: a.id, b: b.id, div: preset.div };
+    return columns;
+  }
+
+  /* جدول «شغل» (id scrap) has a built-in computed «الأجرة» column whose value is
+     wage(selected trader, الصنف) × (وزن × عيار) ÷ 21. The column depends on the
+     traders page, so old backups/states without it get it appended here when its
+     three input columns exist; existing saved wages are always re-derived. */
+  function ensureWageColumn(columns, defTable) {
+    const preset = defTable && defTable.wagePreset;
+    if (!preset) return columns;
+    const existing = columns.find((c) => c.id === preset.col);
+    if (existing) {
+      if (S.isNumericType(existing.type) && !existing.formula) {
+        const norm = S.normalizeFormula({ kind: 'traderWage', item: preset.item, weight: preset.weight, karat: preset.karat, div: preset.div }, columns, existing.id);
+        if (norm) existing.formula = norm;
+      }
+      return columns;
+    }
+    const hasAll = [preset.item, preset.weight, preset.karat].every((id) => columns.some((c) => c.id === id));
+    if (!hasAll) return columns;
+    const col = {
+      id: preset.col, name: preset.name, type: 'currency', unit: preset.unit || 'ج.م', options: [], total: true,
+      formula: { kind: 'traderWage', item: preset.item, weight: preset.weight, karat: preset.karat, div: preset.div }
+    };
+    const notesIdx = columns.findIndex((c) => c.id === 'k_notes');
+    if (notesIdx >= 0) columns.splice(notesIdx, 0, col);
+    else columns.push(col);
     return columns;
   }
 
@@ -192,15 +222,28 @@
      rows stay empty unless default sample rows are explicitly requested. */
   function normalizeTable(input, defTable, useSampleRows) {
     if (useSampleRows && !input) input = defTable;
-    const columns = ensureWorkFormula(normalizeColumns(input && input.columns, defTable.columns), defTable);
+    let columns = normalizeColumns(input && input.columns, defTable.columns);
+    columns = ensureWorkFormula(columns, defTable);
+    columns = ensureWageColumn(columns, defTable);
     const rows = normalizeRows(input && input.rows, columns);
     const table = {
       id: defTable.id, name: defTable.name, icon: defTable.icon || '',
       columns, rows, net: netOf(defTable)
     };
-    /* Computed values are always derived from their inputs on load. */
+    /* Computed values are always derived from their inputs on load.
+       (Wage formulas are re-derived again once the whole state is assembled,
+       because they also depend on صفحة التجار and the selected trader.) */
     S.recalcTable(table);
     return table;
+  }
+
+  /* Re-derives all computed cells of every ledger with the given trader wages
+     (used at the end of normalizeState, when the full state is available). */
+  function recalcAll(ledgers, wages) {
+    Object.values(ledgers).forEach(function (ledger) {
+      if (Array.isArray(ledger.tables)) ledger.tables.forEach(function (t) { S.recalcTable(t, { wages: wages }); });
+      else if (Array.isArray(ledger.rows)) S.recalcTable(ledger, { wages: wages });
+    });
   }
 
   S.normalizeState = function (raw) {
@@ -281,10 +324,17 @@
     const rawMeta = (raw.meta && typeof raw.meta === 'object') ? raw.meta : {};
     const now = Date.now();
 
+    /* Selected trader (gate for دفتر التجار + wage lookup). Kept only when it
+       still exists in صفحة «التجار». */
+    const wantedTrader = S.traderName(S.cleanInline(raw.activeTrader, 120));
+    const activeTrader = S.traderRecords(ledgers).some(function (r) { return r.name === wantedTrader; }) ? wantedTrader : '';
+    recalcAll(ledgers, S.wageMapFor(activeTrader, ledgers));
+
     return {
       app: S.APP_TAG,
       version: S.APP_VERSION,
       activeLedgerId: active,
+      activeTrader: activeTrader,
       meta: {
         createdAt: Number.isFinite(rawMeta.createdAt) ? rawMeta.createdAt : now,
         updatedAt: Number.isFinite(rawMeta.updatedAt) ? rawMeta.updatedAt : now,
