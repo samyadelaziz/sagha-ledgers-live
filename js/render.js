@@ -34,6 +34,8 @@
   S.renderNav = function () {
     const nav = S.els.nav;
     const activeId = S.currentLedger().id;
+    const headingCount = document.querySelector('.nav-heading-count');
+    if (headingCount) headingCount.textContent = String(S.LEDGER_DEFS.length);
     nav.innerHTML = S.LEDGER_DEFS.map(function (def) {
       const ledger = S.state.ledgers[def.id] || { rows: [] };
       const active = def.id === activeId;

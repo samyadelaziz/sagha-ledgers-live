@@ -192,6 +192,9 @@ h1, h2, h3, p { margin-top: 0; }
 }
 
 .sidebar > * { position: relative; z-index: 1; }
+/* Sidebar blocks keep their natural height; if the screen is too short the
+   sidebar scrolls instead of squashing the footer/user card. */
+.sidebar > .brand, .sidebar > .nav-heading, .sidebar > .ledger-nav, .sidebar > .sidebar-foot { flex: none; }
 
 .brand {
   display: flex;

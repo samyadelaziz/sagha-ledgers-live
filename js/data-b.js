@@ -1,4 +1,4 @@
-/* دفاتر الصاغة — sample ledgers (part 2): الجلا، النقديه، التجار */
+/* دفاتر الصاغة — sample ledgers (part 2): الجلا، النقديه، التجار، صفحة التجار */
 (function (S) {
   'use strict';
   const ago = S.daysAgo;
@@ -214,6 +214,53 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      /* صفحة مستقلة للتجار: بيانات التاجر وأجرة الصنف (مبلغ مالي بالجنيه).
+         ترتيبها هنا هو ترتيبها في القائمة الجانبية وآخر ورقة في التصدير. */
+      id: 'traders',
+      name: 'التجار',
+      icon: 'traders',
+      tag: 'بيانات التجار وأجور الأصناف',
+      desc: 'صفحة مستقلة لبيانات التجار: اسم التاجر، رقم الموبايل، نوع الصنف، وأجرة الصنف (بالجنيه المصري).',
+      accent: '#3f6ea5', accentSoft: '#e7eef8', accentInk: '#294b73',
+      columns: [
+        { id: 'tr_name', name: 'اسم التاجر', type: 'text' },
+        { id: 'tr_phone', name: 'رقم الموبايل', type: 'text' },
+        { id: 'tr_item', name: 'نوع الصنف', type: 'text' },
+        { id: 'tr_wage', name: 'أجرة الصنف', type: 'currency', unit: 'ج.م', total: true }
+      ],
+      net: null,
+      rows: [
+        {
+          id: 'traders_r1',
+          cells: {
+            tr_name: 'الحاج عبد الرحمن', tr_phone: '01001234567',
+            tr_item: 'سبائك عيار 24', tr_wage: '150'
+          }
+        },
+        {
+          id: 'traders_r2',
+          cells: {
+            tr_name: 'مؤسسة النور للذهب', tr_phone: '01122334455',
+            tr_item: 'غوايش عيار 21', tr_wage: '120'
+          }
+        },
+        {
+          id: 'traders_r3',
+          cells: {
+            tr_name: 'تاجر الجملة - الحسين', tr_phone: '01233445566',
+            tr_item: 'سلاسل عيار 18', tr_wage: '100'
+          }
+        },
+        {
+          id: 'traders_r4',
+          cells: {
+            tr_name: 'ورشة الأمانة', tr_phone: '01555667788',
+            tr_item: 'خواتم عيار 21', tr_wage: '90'
+          }
         }
       ]
     }

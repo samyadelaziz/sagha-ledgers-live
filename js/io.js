@@ -100,7 +100,7 @@
 
     S.openConfirm({
       title: 'استيراد نسخة احتياطية',
-      message: 'سيتم استبدال جميع الدفاتر الحالية بمحتوى الملف <strong>«' + S.escapeHTML(fileName || 'نسخة احتياطية') + '»</strong> (' + totalRows + ' قيد في 6 دفاتر).',
+      message: 'سيتم استبدال جميع الدفاتر الحالية بمحتوى الملف <strong>«' + S.escapeHTML(fileName || 'نسخة احتياطية') + '»</strong> (' + totalRows + ' قيد في ' + S.LEDGER_DEFS.length + ' صفحات).',
       note: 'لا يمكن التراجع عن الاستيراد، لذا يُفضّل تنزيل نسخة احتياطية من بياناتك الحالية أولًا.',
       confirmText: 'استبدال البيانات',
       icon: 'i-upload',
